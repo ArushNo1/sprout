@@ -4,7 +4,7 @@ Sprout is a study partner that lives inside Claude. You hand Claude your syllabu
 
 It ships as a **hosted MCP connector** for claude.ai (Pro plans and up). Once you connect it, it works in any chat, on the web, the desktop app and your phone, with nothing to install.
 
-> Status: early. This repo is the v2 rewrite. The foundation (server, sign-in, database, course tools) is being built first; the study loop and the map card come after.
+> Status: early. This repo is the v2 rewrite. The server, sign-in, database and course tools work; the study loop (`start_session`, `record_results`) waits on the study rules, and the map card comes after that.
 
 ## How it works, in plain terms
 
@@ -20,6 +20,50 @@ It ships as a **hosted MCP connector** for claude.ai (Pro plans and up). Once yo
 | Database | Postgres on Neon | A mature relational database; the course map is a graph of rows with foreign keys |
 | Sign-in | Sprout runs its own OAuth server toward Claude, and hands the actual login to Google | Claude needs an OAuth server to connect to; Google means students don't make yet another password |
 | Protocol | MCP over Streamable HTTP | What claude.ai connectors speak |
+
+## Tools
+
+Claude sees six tools. Each one does one job and answers with a small JSON result or a plain error Claude can act on.
+
+| Tool | What it does | Status |
+|---|---|---|
+| `save_course` | Stores a course's node bank. Saving over an existing name needs `replace: true`. | Working |
+| `save_rule` | Stores a study rule the student stated, for one course or all of them | Working |
+| `forget_course` | Deletes a course with its nodes, progress and course rules | Working |
+| `start_session` | The plan for this sitting: what to teach, which recalls are due | Waiting on the study rules |
+| `record_results` | Takes pass, partial or fail per concept and returns the next step | Waiting on the study rules |
+| `show_map` | The course map card | Waiting on the map card |
+
+### The node bank
+
+A course is a list of concepts. Claude writes it from the student's files and sends it to `save_course`:
+
+```json
+{
+  "course": "BSCI151 Unit 3",
+  "exam_date": "2027-03-04",
+  "nodes": [
+    {
+      "concept": "Osmosis",
+      "summary": "Diffusion of water across a semipermeable membrane, toward higher solute concentration.",
+      "checks": [
+        { "question": "Which way does water move between a 0.1 M and a 0.3 M solution?", "answer_key": "Toward the 0.3 M side" },
+        { "question": "Why does a red blood cell burst in pure water?", "answer_key": "Water enters by osmosis faster than it can leave" }
+      ],
+      "weight": 3,
+      "depends_on": ["Diffusion"]
+    }
+  ]
+}
+```
+
+`save_course` checks it strictly and saves nothing if anything is wrong. It lists every problem at once: unknown or missing fields, a weight outside 1 to 3, fewer than 2 or more than 3 checks, two concepts with the same name (case doesn't count), a dependency on a concept that isn't in the bank, and dependency cycles, which it names (`"A" -> "B" -> "A"`).
+
+Saving over a course with `replace: true` matches concepts by name. A matched concept keeps its progress and gets the new summary, checks and weight. A new name starts at state 0. A name that's gone is deleted with its progress, so renaming a concept resets it.
+
+### Study states
+
+Each concept is in a state from 0 to 5. The one rule settled so far is enforced in [`src/state/store.ts`](src/state/store.ts), the only code that changes a state: a concept can't move to 5 (passed a cold recall) until 2 hours after it reached 4 (passed once). The rest of the rules (what pass, partial and fail do in each state, recall timing, bite size, what comes next) are marked `TODO(state-rules)` in [`src/state/rules.ts`](src/state/rules.ts).
 
 ## Database
 
