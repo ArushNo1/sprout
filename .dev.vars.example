@@ -1,0 +1,5 @@
+# Copy to .dev.vars for `npm run dev`. .dev.vars is gitignored.
+PUBLIC_URL=http://localhost:8787
+DATABASE_URL=postgres://USER:PASSWORD@HOST/neondb?sslmode=require
+GOOGLE_CLIENT_ID=REPLACE.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=REPLACE
