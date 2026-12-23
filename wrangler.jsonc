@@ -1,0 +1,16 @@
+// Cloudflare Worker config for Sprout.
+// Placeholders marked REPLACE_ need real values before `wrangler deploy` (see README > Setup).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sprout",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": {
+    // The public https origin the Worker is served from, with no trailing slash.
+    "PUBLIC_URL": "https://REPLACE_WITH_YOUR_DOMAIN"
+  }
+  // Secrets (set with `wrangler secret put NAME`, never committed):
+  //   DATABASE_URL          Neon connection string (pooled)
+}
