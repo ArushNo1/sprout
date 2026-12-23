@@ -15,27 +15,35 @@ describe('node bank checks', () => {
     expect(conceptKey('  Cell   Membrane ')).toBe('cell membrane');
   });
 
-  it('rejects duplicate names, unknown and self dependencies', () => {
+  it('rejects duplicate ids and names, unknown and self dependencies', () => {
     const nodes = sampleNodes();
-    nodes.push({ ...nodes[0]!, concept: 'diffusion ' });
-    nodes[1]!.depends_on = ['Diffusion', 'Active transport'];
-    nodes[2]!.depends_on = ['Tonicity'];
+    nodes.push({ ...nodes[0]!, id: 'diffusion-2', concept: 'diffusion ' });
+    nodes.push({ ...nodes[0]!, concept: 'Something else' });
+    nodes[1]!.depends_on = ['diffusion', 'active-transport'];
+    nodes[2]!.depends_on = ['tonicity'];
     const result = checkGraph(parse(nodes));
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.problems).toEqual(
         expect.arrayContaining([
           expect.stringMatching(/nodes\[3\] "diffusion": same concept name as nodes\[0\]/),
-          expect.stringMatching(/"Active transport", which is not a concept/),
+          expect.stringMatching(/nodes\[4\] "Something else": id "diffusion" is already used by nodes\[0\]/),
+          expect.stringMatching(/"active-transport", which is not an id/),
           expect.stringMatching(/nodes\[2\] "Tonicity": depends on itself/),
         ]),
       );
     }
   });
 
+  it('refers to dependencies by id only, not by name', () => {
+    const nodes = sampleNodes();
+    nodes[1]!.depends_on = ['Diffusion'];
+    expect(() => parse(nodes)).toThrow();
+  });
+
   it('names the concepts in a dependency cycle', () => {
     const nodes = sampleNodes();
-    nodes[0]!.depends_on = ['Tonicity'];
+    nodes[0]!.depends_on = ['tonicity'];
     const result = checkGraph(parse(nodes));
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.problems).toEqual(['Dependency cycle: "Diffusion" -> "Tonicity" -> "Osmosis" -> "Diffusion".']);
@@ -52,6 +60,9 @@ describe('node bank checks', () => {
     expect(() => nodeSchema.parse({ ...base, weight: 4 })).toThrow();
     expect(() => nodeSchema.parse({ ...base, weight: 2.5 })).toThrow();
     expect(() => nodeSchema.parse({ ...base, lane: 'x' })).toThrow();
+    expect(() => nodeSchema.parse({ ...base, id: 'Has Spaces' })).toThrow();
+    const { id: _drop, ...noId } = base;
+    expect(() => nodeSchema.parse(noId)).toThrow();
     expect(() => nodeSchema.parse({ ...base, checks: [{ question: 'q' }, { question: 'q2', answer_key: 'a' }] })).toThrow();
   });
 });

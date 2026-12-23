@@ -4,14 +4,16 @@ import { z } from 'zod';
  * The node bank: a course as a list of concepts. Claude compiles it from the
  * student's syllabus or slides and sends it to save_course. Each node is:
  *
- *   concept     short name, unique within the course (case-insensitive)
+ *   id          short stable id Claude picks ("osmosis"); dependencies and
+ *               progress follow it, so a concept can be renamed freely
+ *   concept     display name, unique within the course (case-insensitive)
  *   summary     one or two sentences on what the student must know
  *   checks      2 or 3 check questions, each with an answer key for grading
  *   weight      1 to 3, how much it matters on the exam (3 = most)
- *   depends_on  names of other concepts in this course it builds on
+ *   depends_on  ids of other concepts in this course it builds on
  *
- * Validation is strict: unknown fields, missing fields, duplicate names,
- * dependencies on concepts that aren't in the bank, and dependency cycles
+ * Validation is strict: unknown fields, missing fields, duplicate ids or names,
+ * dependencies on ids that aren't in the bank, and dependency cycles
  * are all rejected, with every problem listed so Claude can fix them in one go.
  */
 
@@ -32,17 +34,24 @@ export const checkSchema = z
   })
   .strict();
 
+export const NODE_ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,59}$/;
+export const nodeIdSchema = z
+  .string()
+  .trim()
+  .regex(NODE_ID_PATTERN, 'Use lowercase letters, digits, - or _, up to 60 characters, like "osmosis"');
+
 export const nodeSchema = z
   .object({
+    id: nodeIdSchema.describe('Short stable id for this concept, like "osmosis". Keep it the same on later saves.'),
     concept: z.string().trim().min(1).max(LIMITS.conceptLength).describe('Concept name, unique in this course'),
     summary: z.string().trim().min(1).max(LIMITS.summaryLength).describe('What the student must know, in a sentence or two'),
     checks: z.array(checkSchema).min(2).max(3).describe('2 or 3 check questions with answer keys'),
     weight: z.number().int().min(1).max(3).describe('Exam importance: 1 low, 2 medium, 3 high'),
     depends_on: z
-      .array(z.string().trim().min(1).max(LIMITS.conceptLength))
+      .array(nodeIdSchema)
       .max(LIMITS.dependencies)
       .default([])
-      .describe('Concept names in this course that this one builds on'),
+      .describe('Ids of the concepts in this course that this one builds on'),
   })
   .strict();
 
@@ -56,7 +65,6 @@ export const examDateSchema = z
 export type NodeInput = z.infer<typeof nodeSchema>;
 
 export interface ValidNode extends NodeInput {
-  key: string;
   position: number;
 }
 
@@ -70,7 +78,7 @@ export type GraphCheck = { ok: true; nodes: ValidNode[] } | { ok: false; problem
 const MAX_PROBLEMS = 25;
 
 /**
- * Checks the parts a schema can't: unique names, dependencies that resolve,
+ * Checks the parts a schema can't: unique ids and names, dependencies that resolve,
  * and no cycles. Expects nodes that already passed nodeSchema.
  */
 export function checkGraph(nodes: NodeInput[]): GraphCheck {
@@ -80,26 +88,29 @@ export function checkGraph(nodes: NodeInput[]): GraphCheck {
   if (nodes.length === 0) problems.push('The node bank is empty: send at least one node.');
   if (nodes.length > LIMITS.nodes) problems.push(`The node bank has ${nodes.length} nodes; the limit is ${LIMITS.nodes}.`);
 
-  const indexByKey = new Map<string, number>();
+  const indexById = new Map<string, number>();
+  const nameAt = new Map<string, number>();
   nodes.forEach((node, i) => {
+    const firstId = indexById.get(node.id);
+    if (firstId !== undefined) problems.push(`${label(i)}: id "${node.id}" is already used by nodes[${firstId}]. Ids must be unique.`);
+    else indexById.set(node.id, i);
     const key = conceptKey(node.concept);
-    const first = indexByKey.get(key);
-    if (first !== undefined) problems.push(`${label(i)}: same concept name as nodes[${first}]. Concept names must be unique.`);
-    else indexByKey.set(key, i);
+    const firstName = nameAt.get(key);
+    if (firstName !== undefined) problems.push(`${label(i)}: same concept name as nodes[${firstName}]. Concept names must be unique.`);
+    else nameAt.set(key, i);
   });
 
   const edges: number[][] = nodes.map(() => []);
   nodes.forEach((node, i) => {
     const seen = new Set<string>();
     for (const dep of node.depends_on) {
-      const key = conceptKey(dep);
-      if (seen.has(key)) {
+      if (seen.has(dep)) {
         problems.push(`${label(i)}: lists "${dep}" in depends_on more than once.`);
         continue;
       }
-      seen.add(key);
-      const target = indexByKey.get(key);
-      if (target === undefined) problems.push(`${label(i)}: depends_on "${dep}", which is not a concept in this node bank.`);
+      seen.add(dep);
+      const target = indexById.get(dep);
+      if (target === undefined) problems.push(`${label(i)}: depends_on "${dep}", which is not an id in this node bank.`);
       else if (target === i) problems.push(`${label(i)}: depends on itself.`);
       else edges[i]!.push(target);
     }
@@ -114,7 +125,7 @@ export function checkGraph(nodes: NodeInput[]): GraphCheck {
     if (problems.length > MAX_PROBLEMS) shown.push(`...and ${problems.length - MAX_PROBLEMS} more.`);
     return { ok: false, problems: shown };
   }
-  return { ok: true, nodes: nodes.map((n, position) => ({ ...n, key: conceptKey(n.concept), position })) };
+  return { ok: true, nodes: nodes.map((n, position) => ({ ...n, position })) };
 }
 
 /** Finds dependency cycles with a depth-first search; each is listed once, as node indexes. */

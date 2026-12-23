@@ -28,8 +28,8 @@ export function sampleNodes() {
     { question: `Give an example of ${c}.`, answer_key: 'Any correct example' },
   ];
   return [
-    { concept: 'Diffusion', summary: 'Net movement down a concentration gradient.', checks: checks('diffusion'), weight: 2 },
-    { concept: 'Osmosis', summary: 'Diffusion of water across a membrane.', checks: checks('osmosis'), weight: 3, depends_on: ['Diffusion'] },
-    { concept: 'Tonicity', summary: 'Hypo-, iso- and hypertonic solutions.', checks: checks('tonicity'), weight: 3, depends_on: ['osmosis'] },
+    { id: 'diffusion', concept: 'Diffusion', summary: 'Net movement down a concentration gradient.', checks: checks('diffusion'), weight: 2 } as Record<string, any>,
+    { id: 'osmosis', concept: 'Osmosis', summary: 'Diffusion of water across a membrane.', checks: checks('osmosis'), weight: 3, depends_on: ['diffusion'] },
+    { id: 'tonicity', concept: 'Tonicity', summary: 'Hypo-, iso- and hypertonic solutions.', checks: checks('tonicity'), weight: 3, depends_on: ['osmosis'] },
   ];
 }
