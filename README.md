@@ -39,6 +39,35 @@ Course files and slides are never stored, only the node bank Claude compiles fro
 
 Tests run the real migrations against [PGlite](https://pglite.dev), which is Postgres compiled to WebAssembly, so they need no database server.
 
+## Sign-in
+
+Claude can only connect to a remote MCP server that speaks OAuth, so Sprout is its own small OAuth server. It doesn't keep passwords, though: the actual login is "Sign in with Google".
+
+What happens when a student connects Sprout in claude.ai:
+
+1. Claude finds Sprout's OAuth details at `/.well-known/oauth-authorization-server` and registers itself (dynamic client registration, or a client metadata document).
+2. Claude sends the student to `/authorize`. Sprout shows a short page naming the app and where access will go, with **Allow** and **Deny**. This page is what stops a stranger's app from quietly using someone's Google session to get a Sprout token.
+3. On Allow, Sprout sends the student to Google, asking only for `openid email profile`. Those are non-sensitive scopes, so the Google app needs no verification review.
+4. Google sends the student back to `/callback`. Sprout reads their Google id, email and name, finds or creates their `student` row, and throws the Google token away. It never calls Google again.
+5. Claude gets a Sprout access token (1 hour) and refresh token. Every `/mcp` request carries the token, and the server knows whose data to use from it.
+
+[`@cloudflare/workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider) does the OAuth protocol work: discovery, registration, PKCE, tokens stored only as hashes. Sprout's code is the three pages in [`src/auth/handler.ts`](src/auth/handler.ts). A student who uses Sprout at least once every 60 days stays signed in.
+
+## Setup
+
+Nothing here has been created in any account yet. To deploy your own copy:
+
+1. **Neon.** Create a project and database. Copy two connection strings: the pooled one for the Worker and the direct one for migrations. Run `DATABASE_URL="<direct string>" npm run migrate`.
+2. **Google.** In Google Cloud Console, create an OAuth client of type *Web application*. Add `https://<your domain>/callback` as an authorized redirect URI (and `http://localhost:8787/callback` for local dev). On the consent screen, add only the `openid`, `email` and `profile` scopes.
+3. **Cloudflare.**
+   - `npx wrangler kv namespace create OAUTH_KV`, then put the id in `wrangler.jsonc`.
+   - Set `PUBLIC_URL` in `wrangler.jsonc` to the https origin the Worker will serve from.
+   - `npx wrangler secret put DATABASE_URL` (the pooled string), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+   - `npm run deploy`.
+4. **Claude.** In claude.ai, Settings > Connectors > Add custom connector, with the URL `https://<your domain>/mcp`.
+
+For local dev, copy `.dev.vars.example` to `.dev.vars` and fill it in.
+
 ## Development
 
 Needs Node 22.18 or newer.
