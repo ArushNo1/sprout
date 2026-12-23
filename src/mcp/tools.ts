@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { checkGraph, courseNameSchema, examDateSchema, nodeSchema } from '../courses/nodeBank';
+import { checkGraph, courseNameSchema, examDateSchema, nodeIdSchema, nodeSchema } from '../courses/nodeBank';
 import { findCourse, forgetCourse, listCourseNames, saveCourse } from '../courses/store';
 import { buildMap, mapSummary } from '../map/data';
 import { MAP_HTML, MAP_URI } from '../map/view';
@@ -36,38 +36,31 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Save course',
       description:
-        "Stores a course's node bank: its concepts, each with a summary, 2 or 3 check questions with answer keys, a weight from 1 to 3, and the concepts it depends on. Course files are not stored. Saving over an existing course name requires replace: true; then concepts are matched by name, matched concepts keep their progress, and concepts left out are deleted with their progress.",
+        "Stores or updates a course's node bank: its concepts, each with a short id, a name, a summary, 2 or 3 check questions with answer keys, a weight from 1 to 3, and the ids of the concepts it depends on. Course files are not stored. Saving a course that already exists updates it: concepts are matched by id and keep their progress, new ids start fresh, and ids left out are archived with their progress kept. Nothing is deleted.",
       inputSchema: {
         course: courseNameSchema.describe('Course name, unique for this student, e.g. "BSCI151 Unit 3"'),
         exam_date: examDateSchema.optional().describe('Exam date as YYYY-MM-DD, if known'),
         nodes: z.array(nodeSchema).min(1).describe('The node bank, in teaching order'),
-        replace: z.boolean().default(false).describe('Save over an existing course with this name'),
       },
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ course, exam_date, nodes, replace }) => {
+    async ({ course, exam_date, nodes }) => {
       const graph = checkGraph(nodes);
       if (!graph.ok) return fail('The node bank was not saved. Fix these problems and send the whole bank again:', graph.problems);
       const result = await saveCourse(ctx.db, {
         studentId: ctx.studentId,
         name: course,
         examDate: exam_date ?? null,
-        replace,
         nodes: graph.nodes,
       });
-      if (!result.ok) {
-        return fail(
-          `A course named "${result.course}" already exists. Send replace: true to update it (progress on concepts with the same names is kept), or use a different name.`,
-        );
-      }
       return ok({
         course: result.course,
-        course_id: result.courseId,
         created: result.created,
-        nodes: result.nodes,
+        concepts: result.concepts,
         added: result.added,
         updated: result.updated,
-        removed: result.removed,
+        archived: result.archived,
+        restored: result.restored,
       });
     },
   );
@@ -115,9 +108,9 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Forget course',
       description:
-        "Permanently deletes one of the student's courses with its node bank, progress, history and course-specific rules. Cannot be undone.",
+        "Takes one of the student's courses off their list, so it no longer shows up anywhere and its name is free to use again. Its progress is kept out of sight, not deleted.",
       inputSchema: { course: courseArg },
-      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ course }) => {
       const result = await forgetCourse(ctx.db, ctx.studentId, course);
@@ -127,7 +120,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           result.courses.length ? [`Saved courses: ${result.courses.join(', ')}`] : ['No courses are saved yet.'],
         );
       }
-      return ok({ deleted: result.course, nodes_deleted: result.nodes });
+      return ok({ forgotten: result.course });
     },
   );
 
@@ -159,7 +152,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           .array(
             z
               .object({
-                concept: z.string().trim().min(1).describe('Concept name from the plan'),
+                id: nodeIdSchema.describe('Concept id from the plan'),
                 checks: z
                   .array(
                     z

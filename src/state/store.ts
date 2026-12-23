@@ -2,6 +2,8 @@ import type { Queryable } from '../db/client';
 import type { NodeState, PlanNode, Progress } from './rules';
 
 export interface NodeRow extends PlanNode {
+  /** The id Claude gave the concept in the node bank. `id` is the database row id. */
+  key: string;
   concept: string;
   summary: string;
   checks: { question: string; answer_key: string[] }[];
@@ -9,22 +11,29 @@ export interface NodeRow extends PlanNode {
 
 const toDate = (v: unknown): Date | null => (v === null || v === undefined ? null : new Date(v as string));
 
-/** Loads every node of a course with this student's progress, in bank order. `lock` holds the rows until the transaction ends. */
+/**
+ * Loads the course's active nodes with this student's progress, in bank order.
+ * Archived nodes are left out, along with any dependency on one. `lock` holds
+ * the rows until the transaction ends.
+ */
 export async function loadCourseNodes(db: Queryable, studentId: string, courseId: string, lock = false): Promise<NodeRow[]> {
   const { rows } = await db.query<Record<string, unknown>>(
-    `select n.id, n.concept, n.summary, n.checks, n.weight, n.position,
+    `select n.id, n.key, n.concept, n.summary, n.checks, n.weight, n.position,
             s.state, s.learned_at, s.learned_session_id, s.hard_part, s.note,
             s.first_taught_at, s.last_touched_at, s.review_step, s.next_review_at,
-            coalesce((select json_agg(d.depends_on_id) from node_dependency d where d.node_id = n.id), '[]'::json) as deps
+            coalesce((select json_agg(d.depends_on_id) from node_dependency d
+                      join node t on t.id = d.depends_on_id and t.archived_at is null
+                      where d.node_id = n.id), '[]'::json) as deps
      from node n
      join node_state s on s.node_id = n.id and s.student_id = $1
-     where n.course_id = $2
+     where n.course_id = $2 and n.archived_at is null
      order by n.position
      ${lock ? 'for update of s' : ''}`,
     [studentId, courseId],
   );
   return rows.map((r) => ({
     id: r.id as string,
+    key: r.key as string,
     concept: r.concept as string,
     summary: r.summary as string,
     checks: (typeof r.checks === 'string' ? JSON.parse(r.checks) : r.checks) as NodeRow['checks'],

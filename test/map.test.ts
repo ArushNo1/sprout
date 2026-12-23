@@ -52,8 +52,8 @@ describe('show_map', () => {
     await call('record_results', {
       course: 'Bio',
       results: [
-        { concept: 'Diffusion', checks: [{ points_hit: 2, points_total: 2 }] },
-        { concept: 'Osmosis', checks: [{ points_hit: 1, points_total: 2 }] },
+        { id: 'diffusion', checks: [{ points_hit: 2, points_total: 2 }] },
+        { id: 'osmosis', checks: [{ points_hit: 1, points_total: 2 }] },
       ],
     });
     advance(3 * 3_600_000);
@@ -63,12 +63,23 @@ describe('show_map', () => {
     expect(client.text).toMatch(/1 due for recall or review/);
   });
 
+  it('leaves out concepts that were archived from the bank', async () => {
+    const { client, call } = await setup();
+    await call('save_course', { course: 'Bio', nodes: sampleNodes().slice(0, 2) });
+    const res = (await client.callTool({ name: 'show_map', arguments: { course: 'Bio' } })) as unknown as {
+      content: { text: string }[];
+      structuredContent: { nodes: { concept: string }[] };
+    };
+    expect(res.content[0]!.text).toMatch(/of 2 concepts/);
+    expect(res.structuredContent.nodes.map((n) => n.concept)).toEqual(['Diffusion', 'Osmosis']);
+  });
+
   it('builds the payload from progress', async () => {
     const map = buildMap(
       'Bio',
       [
-        { id: 'a', concept: 'Diffusion', summary: 's', weight: 2, state: 4, dependsOn: [], learnedAt: new Date(0), learnedSessionId: 'x' },
-        { id: 'b', concept: 'Osmosis', summary: 's', weight: 3, state: 0, dependsOn: ['a'], learnedAt: null, learnedSessionId: null },
+        { id: 'a', key: 'diffusion', concept: 'Diffusion', summary: 's', weight: 2, state: 4, dependsOn: [], learnedAt: new Date(0), learnedSessionId: 'x' },
+        { id: 'b', key: 'osmosis', concept: 'Osmosis', summary: 's', weight: 3, state: 0, dependsOn: ['a'], learnedAt: null, learnedSessionId: null },
       ].map((n, position) => ({
         ...n,
         position,
