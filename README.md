@@ -21,6 +21,24 @@ It ships as a **hosted MCP connector** for claude.ai (Pro plans and up). Once yo
 | Sign-in | Sprout runs its own OAuth server toward Claude, and hands the actual login to Google | Claude needs an OAuth server to connect to; Google means students don't make yet another password |
 | Protocol | MCP over Streamable HTTP | What claude.ai connectors speak |
 
+## Database
+
+Postgres on Neon. The schema lives in numbered SQL files in [`migrations/`](migrations), applied in order by `npm run migrate`, which records each one in a `schema_migrations` table so it never runs twice.
+
+| Table | Holds |
+|---|---|
+| `student` | One row per Google account: Google's stable id, email, name |
+| `course` | A student's course: name (unique per student) and an optional exam date |
+| `node` | One concept in a course's node bank: name, summary, 2 or 3 check questions with answer keys, weight 1 to 3 |
+| `node_dependency` | "This concept builds on that one" edges, within one course |
+| `node_state` | Where the student is on each concept, state 0 to 5 |
+| `state_change` | Every state move with its time, so timing rules can be checked from history |
+| `study_rule` | Rules the student gave in their own words, for one course or all of them |
+
+Course files and slides are never stored, only the node bank Claude compiles from them.
+
+Tests run the real migrations against [PGlite](https://pglite.dev), which is Postgres compiled to WebAssembly, so they need no database server.
+
 ## Development
 
 Needs Node 22.18 or newer.
@@ -30,6 +48,7 @@ npm install
 npm test          # unit tests
 npm run typecheck # TypeScript
 npm run dev       # local Worker on http://localhost:8787
+npm run migrate   # apply migrations to DATABASE_URL
 ```
 
 ## Credits

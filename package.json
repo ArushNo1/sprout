@@ -12,15 +12,19 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "migrate": "node scripts/migrate.ts"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ArushNo1/sprout.git"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
