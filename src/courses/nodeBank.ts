@@ -6,7 +6,8 @@ import { z } from 'zod';
  *
  *   concept     short name, unique within the course (case-insensitive)
  *   summary     one or two sentences on what the student must know
- *   checks      2 or 3 check questions, each with an answer key for grading
+ *   checks      2 or 3 check questions, each with an answer key listing the
+ *               points a full-credit answer makes (all = pass, half = partial)
  *   weight      1 to 3, how much it matters on the exam (3 = most)
  *   depends_on  names of other concepts in this course it builds on
  *
@@ -20,7 +21,8 @@ export const LIMITS = {
   conceptLength: 120,
   summaryLength: 600,
   questionLength: 1000,
-  answerKeyLength: 2000,
+  answerKeyLength: 400,
+  pointsPerCheck: 6,
   dependencies: 15,
   courseNameLength: 120,
 } as const;
@@ -28,7 +30,11 @@ export const LIMITS = {
 export const checkSchema = z
   .object({
     question: z.string().trim().min(1).max(LIMITS.questionLength).describe('A check question the student answers'),
-    answer_key: z.string().trim().min(1).max(LIMITS.answerKeyLength).describe('What a full-credit answer contains'),
+    answer_key: z
+      .array(z.string().trim().min(1).max(LIMITS.answerKeyLength))
+      .min(1)
+      .max(LIMITS.pointsPerCheck)
+      .describe('The points a full-credit answer must make, one per item. Grading counts how many the answer hit.'),
   })
   .strict();
 

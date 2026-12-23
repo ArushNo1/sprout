@@ -153,17 +153,11 @@ describe('forget_course', () => {
   });
 });
 
-describe('tools that wait on the study rules', () => {
-  it('say so plainly', async () => {
+describe('show_map', () => {
+  it('says plainly that it is not built yet', async () => {
     const { call } = await setup();
-    for (const [name, args] of [
-      ['start_session', { course: 'Bio' }],
-      ['show_map', { course: 'Bio' }],
-      ['record_results', { course: 'Bio', results: [{ concept: 'Osmosis', outcome: 'pass' }] }],
-    ] as const) {
-      const res = await call(name, args);
-      expect(res.isError).toBe(true);
-      expect(res.text).toMatch(/isn't available yet/);
-    }
+    const res = await call('show_map', { course: 'Bio' });
+    expect(res.isError).toBe(true);
+    expect(res.text).toMatch(/isn't available yet/);
   });
 });

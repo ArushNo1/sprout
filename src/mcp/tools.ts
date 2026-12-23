@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { checkGraph, courseNameSchema, examDateSchema, nodeSchema } from '../courses/nodeBank';
 import { forgetCourse, saveCourse } from '../courses/store';
 import { saveRule } from '../rules/store';
-import { OUTCOMES } from '../state/rules';
+import { recordResults, startSession } from '../study/session';
 import type { ToolContext } from './server';
 
 /** A small JSON reply. */
@@ -18,9 +18,12 @@ function fail(message: string, details?: string[]): CallToolResult {
   return { isError: true, content: [{ type: 'text', text }] };
 }
 
+const noCourse = (course: string, courses: string[]): CallToolResult =>
+  fail(`No course named "${course}".`, courses.length ? [`Saved courses: ${courses.join(', ')}`] : ['No courses are saved yet.']);
+
 const notYet = (tool: string): CallToolResult =>
   fail(
-    `${tool} isn't available yet: Sprout's study rules (how states change, recall timing, what comes next) are still being written. Saving a course, saving a rule and forgetting a course work now.`,
+    `${tool} isn't available yet: Sprout's study rules (how states change, recall timing, what comes next) are still being written. Everything else works.`,
   );
 
 const courseArg = courseNameSchema.describe('The course name, as saved with save_course');
@@ -73,15 +76,22 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Save study rule',
       description:
-        'Stores a study preference the student stated, in their words (for example "skip weight 1 concepts"), for one course or, with no course, for all of them. Saving the same rule twice keeps one copy.',
+        'Stores a study preference the student stated, in their words (for example "quiz me with diagrams"), for one course or, with no course, for all of them. start_session hands the rules back. A rule about session length can also set bites_per_sitting, which the server uses. Saving the same rule twice keeps one copy.',
       inputSchema: {
         rule: z.string().trim().min(1).max(500).describe("The rule, in the student's words"),
         course: courseArg.optional().describe('Limit the rule to this course; leave out for all courses'),
+        bites_per_sitting: z
+          .number()
+          .int()
+          .min(2)
+          .max(20)
+          .optional()
+          .describe('When the rule is about session length ("longer sessions"): bites per sitting, default 8'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ rule, course }) => {
-      const result = await saveRule(ctx.db, { studentId: ctx.studentId, text: rule, course });
+    async ({ rule, course, bites_per_sitting }) => {
+      const result = await saveRule(ctx.db, { studentId: ctx.studentId, text: rule, course, bitesPerSitting: bites_per_sitting });
       if (!result.ok) {
         if (result.error === 'too_many_rules') return fail('This student already has the maximum of 100 saved rules.');
         return fail(
@@ -94,6 +104,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         course: result.course ?? 'all courses',
         already_saved: result.duplicate,
         total_rules: result.totalRules,
+        ...(result.bitesPerSitting ? { bites_per_sitting: result.bitesPerSitting } : {}),
       });
     },
   );
@@ -119,37 +130,74 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     },
   );
 
-  // --- Not built yet: these wait on the study rules (see src/state/rules.ts). ---
-
   server.registerTool(
     'start_session',
     {
       title: 'Start study session',
-      description: "Returns the plan for this study sitting: which concepts to teach, which recalls are due, and the student's rules. Not available yet.",
+      description:
+        "Opens a study sitting for a course and returns its plan: due recalls (with the part to ask about), the concepts to teach in order (summary, checks and answer keys), the student's own rules, and the format for bites, checks and recalls. The server picks everything; the result also says when the next recall is due if nothing is due now.",
       inputSchema: { course: courseArg },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    // TODO(state-rules): pick nodes (picking order, bite size) and due recalls; open a session row.
-    async () => notYet('start_session'),
+    async ({ course }) => {
+      const result = await startSession(ctx.db, { studentId: ctx.studentId, course, now: ctx.now() });
+      if (!result.ok) return noCourse(course, result.courses);
+      return ok(result.data);
+    },
   );
 
   server.registerTool(
     'record_results',
     {
       title: 'Record results',
-      description: 'Records graded check answers (pass, partial or fail per concept) and returns the next step. Not available yet.',
+      description:
+        'Records one block of graded answers for the current sitting, all at once. For each concept send either its graded checks (how many answer_key points each answer made, out of how many) or known: true when the student says they already know it. The server decides the new state and says what is left of the sitting.',
       inputSchema: {
         course: courseArg,
         results: z
-          .array(z.object({ concept: z.string().trim().min(1), outcome: z.enum(OUTCOMES) }).strict())
+          .array(
+            z
+              .object({
+                concept: z.string().trim().min(1).describe('Concept name from the plan'),
+                checks: z
+                  .array(
+                    z
+                      .object({
+                        points_hit: z.number().int().min(0).describe('Answer key points the answer made'),
+                        points_total: z.number().int().min(1).max(12).describe('Answer key points the question had'),
+                        skipped: z.boolean().optional().describe('The student skipped or said they did not know'),
+                      })
+                      .strict(),
+                  )
+                  .max(12)
+                  .optional()
+                  .describe('One entry per question asked on this concept in this block'),
+                known: z.literal(true).optional().describe('The student says they already know this; it gets checked later'),
+                hard_part: z
+                  .string()
+                  .trim()
+                  .max(300)
+                  .optional()
+                  .describe('On a first pass: the part to ask about at recall, phrased without giving the answer'),
+                note: z.string().trim().max(200).optional().describe('On a partial: what was missing, in a dozen words or fewer'),
+              })
+              .strict(),
+          )
           .min(1)
-          .describe('One entry per graded concept'),
+          .max(60)
+          .describe('One entry per concept graded in this block'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    // TODO(state-rules): map outcomes through TRANSITIONS and apply them with moveNodeState(),
-    // which already refuses a 5 within 2 hours of a 4.
-    async () => notYet('record_results'),
+    async ({ course, results }) => {
+      const result = await recordResults(ctx.db, { studentId: ctx.studentId, course, results, now: ctx.now() });
+      if (!result.ok) {
+        if (result.error === 'course_not_found') return noCourse(course, result.courses);
+        if (result.error === 'no_session') return fail(`No sitting is open for "${course}". Call start_session first.`);
+        return fail('Nothing was recorded. Fix these and send the whole block again:', result.problems);
+      }
+      return ok(result.data);
+    },
   );
 
   server.registerTool(
