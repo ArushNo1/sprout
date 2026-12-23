@@ -1,5 +1,4 @@
 import type { Db, Queryable } from '../db/client';
-import { conceptKey } from '../courses/nodeBank';
 import { findCourse, listCourseNames } from '../courses/store';
 import {
   type CheckScore,
@@ -91,6 +90,7 @@ export async function startSession(
       recall: plan.recalls.map((id) => {
         const n = byId.get(id)!;
         return {
+          id: n.key,
           concept: n.concept,
           kind: n.state === 5 ? 'review' : 'cold recall',
           weight: n.weight,
@@ -101,12 +101,13 @@ export async function startSession(
       teach: plan.bites.map((b) => {
         const n = byId.get(b.id)!;
         return {
+          id: n.key,
           concept: n.concept,
           summary: n.summary,
           weight: n.weight,
           where_they_are: STATE_LABEL[n.state],
           ...(n.note ? { last_note: n.note } : {}),
-          ...(b.prerequisiteFor ? { needed_for: byId.get(b.prerequisiteFor)!.concept } : {}),
+          ...(b.prerequisiteFor ? { needed_for: byId.get(b.prerequisiteFor)!.key } : {}),
           checks: checksFor(n),
         };
       }),
@@ -124,7 +125,8 @@ export async function startSession(
 }
 
 export interface ResultInput {
-  concept: string;
+  /** The concept's id from the plan. */
+  id: string;
   checks?: { points_hit: number; points_total: number; skipped?: boolean }[];
   known?: boolean;
   hard_part?: string;
@@ -160,18 +162,17 @@ export async function recordResults(
     if (!session) return { ok: false, error: 'no_session' };
 
     const nodes = await loadCourseNodes(tx, input.studentId, course.id, true);
-    const byKey = new Map(nodes.map((n) => [conceptKey(n.concept), n]));
+    const byKey = new Map(nodes.map((n) => [n.key, n]));
 
     const problems: string[] = [];
     const seen = new Set<string>();
     input.results.forEach((r, i) => {
-      const key = conceptKey(r.concept);
-      if (!byKey.has(key)) problems.push(`results[${i}]: "${r.concept}" is not a concept in ${course.name}.`);
-      if (seen.has(key)) problems.push(`results[${i}]: "${r.concept}" appears more than once. Send each concept once per block.`);
-      seen.add(key);
+      if (!byKey.has(r.id)) problems.push(`results[${i}]: "${r.id}" is not a concept id in ${course.name}.`);
+      if (seen.has(r.id)) problems.push(`results[${i}]: "${r.id}" appears more than once. Send each concept once per block.`);
+      seen.add(r.id);
       const hasChecks = (r.checks?.length ?? 0) > 0;
       if (hasChecks === (r.known === true)) {
-        problems.push(`results[${i}] "${r.concept}": send either checks (graded answers) or known: true, not both or neither.`);
+        problems.push(`results[${i}] "${r.id}": send either checks (graded answers) or known: true, not both or neither.`);
       }
       r.checks?.forEach((c, j) => {
         if (c.points_hit > c.points_total) problems.push(`results[${i}].checks[${j}]: points_hit is more than points_total.`);
@@ -181,12 +182,12 @@ export async function recordResults(
 
     const out: Record<string, unknown>[] = [];
     for (const r of input.results) {
-      const node = byKey.get(conceptKey(r.concept))!;
+      const node = byKey.get(r.id)!;
       if (r.known) {
         const next = applySelfRating(node);
         await saveProgress(tx, { studentId: input.studentId, nodeId: node.id, from: node.state, next, now: input.now });
         await logAttempt(tx, { studentId: input.studentId, nodeId: node.id, sessionId: session.id, kind: 'self_rating', from: node.state, to: next.state, now: input.now });
-        out.push({ concept: node.concept, outcome: 'self-rated', change: next.state === node.state ? 'unchanged' : 'marked as known, check it when it comes up' });
+        out.push({ id: node.key, concept: node.concept, outcome: 'self-rated', change: next.state === node.state ? 'unchanged' : 'marked as known, check it when it comes up' });
         continue;
       }
       const scores: CheckScore[] = r.checks!.map((c) => ({ pointsHit: c.points_hit, pointsTotal: c.points_total, skipped: c.skipped }));
@@ -199,21 +200,24 @@ export async function recordResults(
           from: node.state, to: applied.next.state, now: input.now, score: s, outcome: grade([s]),
         });
       }
-      out.push({ concept: node.concept, outcome, change: describe(applied.kind, outcome, node.state, applied.next.state) });
+      out.push({ id: node.key, concept: node.concept, outcome, change: describe(applied.kind, outcome, node.state, applied.next.state) });
     }
 
     const planned = (typeof session.plan === 'string' ? JSON.parse(session.plan) : session.plan) as string[];
     const touched = new Set(
       (await tx.query<{ node_id: string }>('select distinct node_id from attempt where session_id = $1', [session.id])).rows.map((r) => r.node_id),
     );
-    const remaining = planned.filter((id) => !touched.has(id)).map((id) => nodes.find((n) => n.id === id)!.concept);
+    // A concept archived since the plan was made just drops out of the sitting.
+    const active = new Map(nodes.map((n) => [n.id, n]));
+    const left = planned.filter((id) => active.has(id));
+    const remaining = left.filter((id) => !touched.has(id)).map((id) => active.get(id)!.key);
     return {
       ok: true,
       data: {
         results: out,
         sitting: {
-          planned: planned.length,
-          done: planned.length - remaining.length,
+          planned: left.length,
+          done: left.length - remaining.length,
           remaining,
           next: remaining.length > 0 ? 'Continue with the remaining concepts.' : 'This sitting is done. Stop at a natural break.',
         },

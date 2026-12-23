@@ -27,9 +27,9 @@ Claude sees six tools. Each one does one job and answers with a small JSON resul
 
 | Tool | What it does | Status |
 |---|---|---|
-| `save_course` | Stores a course's node bank. Saving over an existing name needs `replace: true`. | Working |
+| `save_course` | Stores a course's node bank, or updates it if the course already exists | Working |
 | `save_rule` | Stores a study rule the student stated, for one course or all of them; can set bites per sitting | Working |
-| `forget_course` | Deletes a course with its nodes, progress and course rules | Working |
+| `forget_course` | Hides a course from the student's list. Nothing is deleted. | Working |
 | `start_session` | Opens a sitting and returns its plan: due recalls, what to teach, the student's rules, the format | Working |
 | `record_results` | Takes one block of graded answers and says what's left of the sitting | Working |
 | `show_map` | The course map card | Waiting on the map card |
@@ -44,6 +44,7 @@ A course is a list of concepts. Claude writes it from the student's files and se
   "exam_date": "2027-03-04",
   "nodes": [
     {
+      "id": "osmosis",
       "concept": "Osmosis",
       "summary": "Diffusion of water across a semipermeable membrane, toward higher solute concentration.",
       "checks": [
@@ -51,15 +52,23 @@ A course is a list of concepts. Claude writes it from the student's files and se
         { "question": "Why does a red blood cell burst in pure water?", "answer_key": ["Water moves in by osmosis", "The cell has no wall to resist the pressure"] }
       ],
       "weight": 3,
-      "depends_on": ["Diffusion"]
+      "depends_on": ["diffusion"]
     }
   ]
 }
 ```
 
-`save_course` checks it strictly and saves nothing if anything is wrong. It lists every problem at once: unknown or missing fields, a weight outside 1 to 3, fewer than 2 or more than 3 checks, two concepts with the same name (case doesn't count), a dependency on a concept that isn't in the bank, and dependency cycles, which it names (`"A" -> "B" -> "A"`).
+Each concept has a short `id` that Claude picks (lowercase letters, digits, `-` or `_`). The id is what the server goes by: `depends_on` lists ids, and progress is tied to the id, not the name. So a concept can be renamed or rewritten and keep its progress, as long as its id stays the same.
 
-Saving over a course with `replace: true` matches concepts by name. A matched concept keeps its progress and gets the new summary, checks and weight. A new name starts at state 0. A name that's gone is deleted with its progress, so renaming a concept resets it.
+`save_course` checks the bank strictly and saves nothing if anything is wrong. It lists every problem at once: unknown or missing fields, a bad id, a weight outside 1 to 3, fewer than 2 or more than 3 checks, two concepts with the same id or the same name (case doesn't count), a dependency on an id that isn't in the bank, and dependency cycles, which it names (`"A" -> "B" -> "A"`).
+
+Saving a course that already exists updates it, with no question to the student:
+
+- An id that's already saved keeps its progress and takes the new name, summary, checks and weight.
+- A new id starts at state 0.
+- An id that's left out is archived. It drops out of study and the map, but its progress is kept, and saving it again later brings it back as it was.
+
+Nothing is deleted, so neither `save_course` nor `forget_course` is marked as destructive, and claude.ai has no reason to stop and ask the student for permission. `forget_course` works the same way: the course is hidden with all its progress, and its name is free for a new course.
 
 ### The study rules
 
@@ -93,12 +102,14 @@ Postgres on Neon. The schema lives in numbered SQL files in [`migrations/`](migr
 | Table | Holds |
 |---|---|
 | `student` | One row per Google account: Google's stable id, email, name |
-| `course` | A student's course: name (unique per student) and an optional exam date |
-| `node` | One concept in a course's node bank: name, summary, 2 or 3 check questions, each with the points a full answer makes, weight 1 to 3 |
+| `course` | A student's course: name (unique per student among courses that aren't forgotten), an optional exam date, and when it was forgotten, if it was |
+| `node` | One concept in a course's node bank: id, name, summary, 2 or 3 check questions, each with the points a full answer makes, weight 1 to 3, and when it was archived, if it was |
 | `node_dependency` | "This concept builds on that one" edges, within one course |
 | `node_state` | Where the student is on each concept, state 0 to 5 |
 | `state_change` | Every state move with its time, so timing rules can be checked from history |
 | `study_rule` | Rules the student gave in their own words, for one course or all of them |
+| `study_session` | One sitting: when it started and which concepts its plan picked |
+| `attempt` | Every graded answer or self-rating, with the server's time and the state before and after |
 
 Course files and slides are never stored, only the node bank Claude compiles from them.
 
