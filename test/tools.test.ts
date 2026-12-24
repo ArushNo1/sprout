@@ -21,8 +21,9 @@ describe('tool list', () => {
       expect(tool.annotations?.readOnlyHint).toBeTypeOf('boolean');
       expect(tool.annotations?.destructiveHint).toBeTypeOf('boolean');
     }
-    // Nothing is ever deleted, so no tool should make Claude ask for permission.
-    for (const tool of tools) expect(tool.annotations!.destructiveHint).toBe(false);
+    // The directory asks for this hint on tools that modify data, even though progress is kept.
+    const destructive = tools.filter((t) => t.annotations!.destructiveHint).map((t) => t.name);
+    expect(destructive.sort()).toEqual(['forget_course', 'save_course']);
     expect(tools.find((t) => t.name === 'save_course')!.annotations!.idempotentHint).toBe(true);
     expect(tools.find((t) => t.name === 'show_map')!.annotations!.readOnlyHint).toBe(true);
   });

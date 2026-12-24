@@ -14,6 +14,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "migrate": "node scripts/migrate.ts",
+    "site": "node scripts/site.ts",
+    "delete-student": "node scripts/delete-student.ts",
     "plugin:zip": "mkdir -p dist && rm -f dist/sprout-learn-plugin.zip && cd plugins && zip -rq ../dist/sprout-learn-plugin.zip sprout-learn -x '*.DS_Store'"
   },
   "repository": {
