@@ -10,7 +10,7 @@ import { bindings, defineConfig } from "cf/config";
 
 export default defineConfig({
 	worker: {
-		name: "sprout",
+		name: "sprout-learn",
 		compatibilityDate: "2026-12-01",
 		// global_fetch_strictly_public: required by the OAuth library for client metadata
 		// document fetches (stops them from reaching private or same-zone addresses).
@@ -24,7 +24,7 @@ export default defineConfig({
 		},
 		env: {
 			// The public https origin the Worker is served from, with no trailing slash.
-			PUBLIC_URL: bindings.text("https://sprout.arushno1.workers.dev"),
+			PUBLIC_URL: bindings.text("https://sprout-learn.arushno1.workers.dev"),
 			// OAuth clients, grants and tokens (stored hashed). Create with:
 			//   npx cf kv namespaces create --title sprout-oauth
 			OAUTH_KV: bindings.kv({

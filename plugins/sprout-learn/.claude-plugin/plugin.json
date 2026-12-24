@@ -1,7 +1,7 @@
 {
   "name": "sprout-learn",
   "displayName": "Sprout Learn",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Study a course with Claude. Sprout keeps track of what you know across chats, decides what to teach and when to review it, and shows your progress as a garden.",
   "author": { "name": "Arush Bodla", "url": "https://github.com/ArushNo1" },
   "homepage": "https://github.com/ArushNo1/sprout",

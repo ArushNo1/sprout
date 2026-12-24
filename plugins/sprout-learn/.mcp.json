@@ -2,7 +2,7 @@
   "mcpServers": {
     "sprout-learn": {
       "type": "http",
-      "url": "https://sprout.arushno1.workers.dev/mcp"
+      "url": "https://sprout-learn.arushno1.workers.dev/mcp"
     }
   }
 }
