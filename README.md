@@ -16,6 +16,16 @@ Add Sprout Learn (see [The plugin](#the-plugin)), then ask Claude:
 
 **Trouble?** If nothing saves, open the plugin's Connectors tab and connect Sprout again. Questions: abodla@umd.edu or [GitHub issues](https://github.com/ArushNo1/sprout/issues).
 
+## Connect it
+
+To use the connector on its own, without the plugin:
+
+1. In claude.ai, go to **Customize > Connectors** and choose **Add custom connector**.
+2. Name it `Sprout Learn` and enter `https://sprout-learn.arushno1.workers.dev/mcp`.
+3. Press **Connect**, then **Allow**, and sign in with Google.
+
+The plugin adds the teaching skill on top of the connector, so Claude follows Sprout's study method more closely.
+
 ## Privacy
 
 See the [privacy policy](PRIVACY.md).
