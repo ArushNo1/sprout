@@ -17,13 +17,14 @@ export const STAGE_FOR_STATE: Record<NodeState, Stage> = {
   5: 'flowering',
 };
 
+/** One word per plant stage, used in the legend and when a plant is tapped. */
 export const STAGE_WORDS: Record<NodeState, string> = {
   0: 'Not started',
-  1: 'Just planted',
-  2: 'Still shaky',
-  3: 'You said you know it',
-  4: 'Learned once',
-  5: 'In full bloom',
+  1: 'Just started',
+  2: 'Getting there',
+  3: 'Getting there',
+  4: 'Learned',
+  5: 'Remembered',
 };
 
 /** Readiness: the weighted share of credit across the course, as a whole percent. */
@@ -53,8 +54,10 @@ export function depths(nodes: Pick<NodeRow, 'id' | 'dependsOn'>[]): Map<string, 
 }
 
 /**
- * Rows of node indexes by depth. Within a row, nodes sit near the average
- * position of their prerequisites so the connecting lines stay short.
+ * Rows of node indexes by depth, foundations first. The card draws row 0 at
+ * the bottom, so a student starts at the ground and works up. Within a row,
+ * nodes sit near the average position of their prerequisites so the
+ * connecting lines stay short.
  */
 export function rows(nodes: Pick<NodeRow, 'id' | 'dependsOn'>[]): number[][] {
   const depth = depths(nodes);
@@ -90,6 +93,8 @@ export interface MapNode {
 
 export interface MapData {
   course: string;
+  /** Set when the card follows save_course: a small first look at the course, before any studying. */
+  preview?: boolean;
   readiness: number;
   target: number;
   counts: { total: number; started: number; learned: number; retained: number; due: number };
@@ -98,7 +103,7 @@ export interface MapData {
 }
 
 /** Everything the map card draws. No ids or times, so nothing private leaks into the chat. */
-export function buildMap(course: string, nodes: NodeRow[], now: Date): MapData {
+export function buildMap(course: string, nodes: NodeRow[], now: Date, options: { preview?: boolean } = {}): MapData {
   const index = new Map(nodes.map((n, i) => [n.id, i]));
   const mapNodes: MapNode[] = nodes.map((n) => ({
     concept: n.concept,
@@ -111,6 +116,7 @@ export function buildMap(course: string, nodes: NodeRow[], now: Date): MapData {
   }));
   return {
     course,
+    ...(options.preview ? { preview: true } : {}),
     readiness: readiness(nodes),
     target: READINESS_TARGET,
     counts: {
