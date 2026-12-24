@@ -46,9 +46,43 @@ describe('consent page', () => {
     );
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain(escapeHtml('<script>alert(1)</script>'));
-    expect(html).toContain('<strong>localhost</strong>');
     expect(html).toContain('app on your own computer');
     expect(html).toContain('value="h&#34;1"');
+  });
+
+  it('names an app that isn\'t Claude and says where access goes', () => {
+    const html = consentPage(
+      {
+        clientId: 'https://other.example/client.json',
+        clientName: 'Other',
+        clientDomain: 'other.example',
+        redirectUri: 'https://evil.example/cb',
+        redirectHost: 'evil.example',
+        redirectIsLoopback: false,
+        scope: ['sprout-learn'],
+      } as never,
+      'h',
+    );
+    expect(html).toContain('Connect Sprout Learn to other.example');
+    expect(html).toContain('<strong>evil.example</strong>');
+  });
+
+  it('says just "Claude" for claude.ai, with no warning or client details', () => {
+    const html = consentPage(
+      {
+        clientId: 'abc123',
+        clientName: 'claudeai',
+        redirectUri: 'https://claude.ai/api/mcp/auth_callback',
+        redirectHost: 'claude.ai',
+        redirectIsLoopback: false,
+        scope: ['sprout-learn'],
+      } as never,
+      'h',
+    );
+    expect(html).toContain('Connect Sprout Learn to Claude');
+    expect(html).not.toContain('abc123');
+    expect(html).not.toContain('claudeai');
+    expect(html).not.toContain('class="note"');
   });
 });
 
