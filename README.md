@@ -121,7 +121,7 @@ The exam date has no effect on timing yet.
 
 ### The map card
 
-`show_map` returns the course as data, and claude.ai draws it with [`src/map/view.ts`](src/map/view.ts), a self-contained page shown inline as an [MCP App](https://github.com/modelcontextprotocol/ext-apps). It keeps the first Sprout's garden look: one plant per concept, a seed until it's started and a flower once it's retained, with prerequisites on the rows above what they unlock. A drooping plant is due for review. Tapping a plant shows what it builds on and what it unlocks.
+`show_map` returns the course as data, and claude.ai draws it with [`src/map/view.ts`](src/map/view.ts), a self-contained page shown inline as an [MCP App](https://github.com/modelcontextprotocol/ext-apps). It keeps the first Sprout's garden look, sized for a phone: one plant per concept, a seed until it's started and a flower once it's remembered. Foundations sit at the bottom by the ground and harder concepts grow above them, so the card opens at the bottom and the student works up. Rows wrap instead of scrolling sideways, a legend says what each plant means, and a red dot marks a concept due for review. Tapping a plant shows what it needs first and what it unlocks. `save_course` shows a smaller version of the same card, so a new course starts with a first look at its map.
 
 Readiness is the weighted share of credit across the course (state 0 or 1 is worth 0.15, 2 is 0.5, 3 is 0.8, 4 is 0.85, 5 is 1), against a target of 90%.
 
