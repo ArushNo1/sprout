@@ -7,7 +7,7 @@ You'll end up with:
 - a Neon Postgres database holding the tables,
 - a Cloudflare Worker at `https://sprout.<your-subdomain>.workers.dev`,
 - a Google OAuth client that the Worker uses to sign students in,
-- the connector added in claude.ai, plus the teaching skill uploaded.
+- the Sprout plugin added in claude.ai, which bundles the connector and the teaching skill.
 
 Keep a scratch note open. You'll collect five values along the way: two Neon connection strings, the Worker URL, and the Google client ID and secret. None of them go in the repo except the Worker URL.
 
@@ -64,6 +64,7 @@ All tests should pass before you deploy anything.
    The output ends with a URL like `https://sprout.<your-subdomain>.workers.dev`. If this is your first Worker, Cloudflare may ask you to pick the subdomain first. The Worker can't sign anyone in yet. That's expected.
 
 4. In `wrangler.jsonc`, set `PUBLIC_URL` to that URL, with `https` and no trailing slash, in place of `https://REPLACE_WITH_YOUR_DOMAIN`.
+5. In `plugins/sprout/.mcp.json`, set `url` to the same URL with `/mcp` on the end, in place of `https://REPLACE_WITH_YOUR_DOMAIN/mcp`. `npm test` fails if the two don't match, so you can't ship one without the other.
 
 ## 3. Google: the sign-in client
 
@@ -90,7 +91,7 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET
 npm run deploy
 ```
 
-Secrets go straight to Cloudflare and never into the repo. Commit the `wrangler.jsonc` change (KV id and `PUBLIC_URL`) if you want the repo to match what's deployed. Neither value is a secret.
+Secrets go straight to Cloudflare and never into the repo. The `wrangler.jsonc` and `.mcp.json` changes aren't secrets, and step 6 commits them.
 
 ## 5. Check that it's up
 
@@ -109,23 +110,24 @@ curl -i -X POST https://sprout.<your-subdomain>.workers.dev/mcp
 
 If the second one shows the placeholder domain, `PUBLIC_URL` wasn't set before the last deploy.
 
-## 6. Claude: add the connector
+## 6. GitHub: publish the plugin
 
-1. In claude.ai, open **Settings > Connectors** and press **Add custom connector**.
-2. Name it `Sprout` and give the URL `https://sprout.<your-subdomain>.workers.dev/mcp`. Leave the advanced OAuth fields empty, because Claude registers itself.
-3. Press **Connect**. You'll see Sprout's consent page, then Google's sign-in, then you're sent back to claude.ai. Your student row is created on that first sign-in.
-4. In a chat, open the tools menu and make sure Sprout is turned on.
+The plugin is the `plugins/sprout` folder: the teaching skill and a pointer to your Worker's `/mcp`. The repo root holds `.claude-plugin/marketplace.json`, which makes the whole repo a plugin marketplace that claude.ai can read.
 
-## 7. Claude: add the teaching skill
+Commit the changes from step 2 (the KV id and `PUBLIC_URL` in `wrangler.jsonc`, and the URL in `plugins/sprout/.mcp.json`) and push them to `main`. Neither is a secret: everyone who installs the plugin gets its files, so never put a key in `.mcp.json`.
 
-The skill is the teaching recipe. Sprout works without it, but Claude teaches better with it.
+The repo is public, so anyone you give its name to can add the marketplace. If you make it private later, people need to connect GitHub and give the Claude GitHub App access to it when they add it.
 
-```sh
-cd skill
-zip -r sprout-skill.zip sprout
-```
+## 7. Claude: add the plugin and connect
 
-In claude.ai, open **Settings**, find **Skills** (under **Capabilities**), and upload `sprout-skill.zip`. Turn it on.
+1. In claude.ai or the desktop app, go to **Customize > Plugins > Add > Add marketplace** and enter `ArushNo1/sprout`.
+2. Find **Sprout** in the list and add it. That adds the teaching skill straight away, but not the connector.
+3. Open the plugin and go to its **Connectors** tab. The Sprout connector shows **Not added**. Add it, then press **Connect**. You'll see Sprout's consent page, then Google's sign-in, then you're sent back to claude.ai. Your student row is created on that first sign-in.
+4. In a chat, ask which skills you have from plugins. Sprout should be one of them.
+
+To try the plugin before pushing, run `npm run plugin:zip` and use **Customize > Plugins > Add > Upload plugin** with `dist/sprout-plugin.zip` instead. That copy doesn't update itself, so remove it once you switch to the marketplace.
+
+Claude Code picks the plugin up from your account at its next start. On its own, it installs with `/plugin install sprout --marketplace ArushNo1/sprout`.
 
 ## 8. Try it
 
@@ -144,11 +146,14 @@ npm run deploy
 
 Run the migrations first, because new code may expect new columns or tables.
 
+When you change the skill or `.mcp.json`, raise `version` in `plugins/sprout/.claude-plugin/plugin.json` and push to `main`. People who added the marketplace get the new version when it syncs, or straight away if they press **Check for updates** on the plugin. The server and the plugin deploy separately, so a skill change needs no Worker deploy, and a server change needs no new plugin version.
+
 ## When something goes wrong
 
 - **Google says `redirect_uri_mismatch`:** the redirect URI in the Google client has to be exactly `PUBLIC_URL` + `/callback`, with `https` and no trailing slash.
 - **Google says the app is in testing or access is blocked:** publish the app (step 3.4) or add the account as a test user.
-- **claude.ai says it couldn't connect:** check the three `curl` commands in step 5. Then run `npx wrangler tail` and press Connect again, to watch the Worker's logs live.
+- **claude.ai says it couldn't connect:** check the three `curl` commands in step 5, and that `plugins/sprout/.mcp.json` on `main` has your real URL. Then run `npx wrangler tail` and press Connect again, to watch the Worker's logs live.
+- **The plugin won't install:** the upload or marketplace has to find `.claude-plugin/plugin.json` at the top of the plugin folder. Run `claude plugin validate ./plugins/sprout` if you have Claude Code. It also warns about a missing icon and privacy policy, which only matter for Anthropic's directory.
 - **A tool answers with a database error:** the migrations probably haven't run against this database. Run step 1.3 again, and check that `DATABASE_URL` in Cloudflare is the pooled string for the same Neon project.
 - **You want to start over:** forgetting a course in Sprout only hides it. To wipe everything, create a new Neon database, run step 1.3 against it, and point the `DATABASE_URL` secret at its pooled string. To sign everyone out, create a new KV namespace and put its id in `wrangler.jsonc`.
 
