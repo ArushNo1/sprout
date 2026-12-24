@@ -87,9 +87,9 @@ Sprout only asks Google for the student's name and email, which are non-sensitiv
 ## 4. Cloudflare: secrets and the real deploy
 
 ```sh
-npx cf workers secrets update DATABASE_URL --worker sprout --type secret_text          # the pooled Neon string
-npx cf workers secrets update GOOGLE_CLIENT_ID --worker sprout --type secret_text
-npx cf workers secrets update GOOGLE_CLIENT_SECRET --worker sprout --type secret_text
+npx cf workers secrets update DATABASE_URL --worker sprout-learn --type secret_text          # the pooled Neon string
+npx cf workers secrets update GOOGLE_CLIENT_ID --worker sprout-learn --type secret_text
+npx cf workers secrets update GOOGLE_CLIENT_SECRET --worker sprout-learn --type secret_text
 npm run deploy
 ```
 
@@ -165,7 +165,7 @@ This removes their account, courses, progress and preferences. Their old sign-in
 
 - **Google says `redirect_uri_mismatch`:** the redirect URI in the Google client has to be exactly `PUBLIC_URL` + `/callback`, with `https` and no trailing slash.
 - **Google says the app is in testing or access is blocked:** publish the app (step 3.4) or add the account as a test user.
-- **claude.ai says it couldn't connect:** check the three `curl` commands in step 5, and that `plugins/sprout-learn/.mcp.json` on `main` has your real URL. Then run `npx cf observability tail --worker sprout` and press Connect again, to watch the Worker's logs live.
+- **claude.ai says it couldn't connect:** check the three `curl` commands in step 5, and that `plugins/sprout-learn/.mcp.json` on `main` has your real URL. Then run `npx cf observability tail --worker sprout-learn` and press Connect again, to watch the Worker's logs live.
 - **The plugin won't install:** the upload or marketplace has to find `.claude-plugin/plugin.json` at the top of the plugin folder. Run `claude plugin validate ./plugins/sprout-learn` if you have Claude Code. It also warns about a missing icon and privacy policy, which only matter for Anthropic's directory.
 - **A tool answers with a database error:** the migrations probably haven't run against this database. Run step 1.3 again, and check that `DATABASE_URL` in Cloudflare is the pooled string for the same Neon project.
 - **You want to start over:** forgetting a course in Sprout only hides it. To wipe everything, create a new Neon database, run step 1.3 against it, and point the `DATABASE_URL` secret at its pooled string. To sign everyone out, create a new KV namespace and put its id in `cloudflare.config.ts`.

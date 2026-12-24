@@ -163,7 +163,7 @@ These steps are for deploying your own copy. [`docs/DEPLOY.md`](docs/DEPLOY.md) 
    - `npx cf auth login`, then `npx cf kv namespaces create --title sprout-oauth`, and put the id in `cloudflare.config.ts`.
    - Set `PUBLIC_URL` in `cloudflare.config.ts` to the https origin the Worker will serve from.
    - `npm run deploy`, to create the Worker.
-   - `npx cf workers secrets update <NAME> --worker sprout --type secret_text` for `DATABASE_URL` (the pooled string), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+   - `npx cf workers secrets update <NAME> --worker sprout-learn --type secret_text` for `DATABASE_URL` (the pooled string), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
    - `npm run deploy`.
 4. **Plugin.** Put the same URL, plus `/mcp`, in `plugins/sprout-learn/.mcp.json` and push. In claude.ai, Customize > Plugins > Add > Add marketplace `ArushNo1/sprout`, add Sprout Learn, then connect its connector from the plugin's Connectors tab.
 
