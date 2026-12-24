@@ -141,7 +141,7 @@ What happens when a student connects Sprout in claude.ai:
 
 ## Setup
 
-Nothing here has been created in any account yet. To deploy your own copy:
+Nothing here has been created in any account yet. [`docs/DEPLOY.md`](docs/DEPLOY.md) walks through every step in order, with checks and fixes for common problems. In short:
 
 1. **Neon.** Create a project and database. Copy two connection strings: the pooled one for the Worker and the direct one for migrations. Run `DATABASE_URL="<direct string>" npm run migrate`.
 2. **Google.** In Google Cloud Console, create an OAuth client of type *Web application*. Add `https://<your domain>/callback` as an authorized redirect URI (and `http://localhost:8787/callback` for local dev). On the consent screen, add only the `openid`, `email` and `profile` scopes.
