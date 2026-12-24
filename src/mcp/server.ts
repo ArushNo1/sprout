@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { Db } from '../db/client';
+import { registerTools } from './tools';
 
 /** What every tool call knows: who is asking, and the database. */
 export interface ToolContext {
@@ -10,7 +11,9 @@ export interface ToolContext {
 
 export const SERVER_INFO = { name: 'sprout', version: '0.1.0' } as const;
 
-/** Builds the MCP server for one signed-in student. Tools are added in the next PR. */
-export function createSproutServer(_ctx: ToolContext): McpServer {
-  return new McpServer(SERVER_INFO);
+/** Builds the MCP server for one signed-in student. */
+export function createSproutServer(ctx: ToolContext): McpServer {
+  const server = new McpServer(SERVER_INFO);
+  registerTools(server, ctx);
+  return server;
 }

@@ -8,7 +8,7 @@ describe('migrations', () => {
   it('apply once, then are skipped on the next run', async () => {
     const db = pgliteDb(new PGlite());
     const all = loadMigrations();
-    expect(all.map((m) => m.version)).toContain('0001_init');
+    expect(all.map((m) => m.version)).toEqual(expect.arrayContaining(['0001_init', '0002_node_ids']));
     expect(await runMigrations(db, all)).toEqual(all.map((m) => m.version));
     expect(await runMigrations(db, all)).toEqual([]);
   });
@@ -32,6 +32,29 @@ describe('migrations', () => {
 });
 
 describe('schema rules', () => {
+  it('refuse a concept id that is not a short lowercase slug', async () => {
+    const { db } = await freshDb();
+    const student = await makeStudent(db);
+    const course = (await db.query<{ id: string }>(
+      'insert into course (student_id, name) values ($1, $2) returning id', [student, 'C'],
+    )).rows[0]!.id;
+    const checks = JSON.stringify([{ question: 'q1', answer_key: 'a1' }, { question: 'q2', answer_key: 'a2' }]);
+    await expect(
+      db.query(
+        `insert into node (course_id, key, concept, summary, checks, weight, position) values ($1, 'Has Space', 'A', 's', $2::jsonb, 1, 0)`,
+        [course, checks],
+      ),
+    ).rejects.toThrow(/node_key_format/);
+  });
+
+  it('let a forgotten course name be used again', async () => {
+    const { db } = await freshDb();
+    const student = await makeStudent(db);
+    await db.query(`insert into course (student_id, name, archived_at) values ($1, 'Bio', now())`, [student]);
+    await db.query(`insert into course (student_id, name) values ($1, 'bio')`, [student]);
+    expect((await db.query('select 1 from course')).rows).toHaveLength(2);
+  });
+
   it('keep course names unique per student, ignoring case', async () => {
     const { db } = await freshDb();
     const student = await makeStudent(db);
@@ -49,8 +72,8 @@ describe('schema rules', () => {
     )).rows[0]!.id;
     const checks = JSON.stringify([{ question: 'q1', answer_key: 'a1' }, { question: 'q2', answer_key: 'a2' }]);
     const node = (await db.query<{ id: string }>(
-      `insert into node (course_id, concept, summary, checks, weight, position)
-       values ($1, 'Osmosis', 's', $2::jsonb, 2, 0) returning id`, [course, checks],
+      `insert into node (course_id, key, concept, summary, checks, weight, position)
+       values ($1, 'osmosis', 'Osmosis', 's', $2::jsonb, 2, 0) returning id`, [course, checks],
     )).rows[0]!.id;
     await expect(
       db.query('insert into node_dependency (node_id, depends_on_id) values ($1, $1)', [node]),
@@ -68,8 +91,8 @@ describe('schema rules', () => {
     )).rows[0]!.id;
     const checks = JSON.stringify([{ question: 'q1', answer_key: 'a1' }, { question: 'q2', answer_key: 'a2' }]);
     const node = (await db.query<{ id: string }>(
-      `insert into node (course_id, concept, summary, checks, weight, position)
-       values ($1, 'A', 's', $2::jsonb, 1, 0) returning id`, [course, checks],
+      `insert into node (course_id, key, concept, summary, checks, weight, position)
+       values ($1, 'a', 'A', 's', $2::jsonb, 1, 0) returning id`, [course, checks],
     )).rows[0]!.id;
     await db.query('insert into node_state (student_id, node_id) values ($1, $2)', [student, node]);
     await db.query('insert into study_rule (student_id, course_id, text) values ($1, $2, $3)', [student, course, 'x']);
