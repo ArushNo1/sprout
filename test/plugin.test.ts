@@ -6,13 +6,12 @@ const root = resolve(import.meta.dirname, '..');
 const json = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 const PLACEHOLDER = /REPLACE_WITH_YOUR_DOMAIN/i;
 
-/** wrangler.jsonc allows // comments; strip whole-line ones before parsing. */
+/** Read as text, so the test doesn't depend on the `cf` package to load the config. */
 function publicUrl(): string {
-  const text = readFileSync(join(root, 'wrangler.jsonc'), 'utf8')
-    .split('\n')
-    .filter((line) => !line.trim().startsWith('//'))
-    .join('\n');
-  return JSON.parse(text).vars.PUBLIC_URL as string;
+  const text = readFileSync(join(root, 'cloudflare.config.ts'), 'utf8');
+  const url = text.match(/PUBLIC_URL:\s*bindings\.text\(\s*["']([^"']+)["']/)?.[1];
+  if (!url) throw new Error('PUBLIC_URL not found in cloudflare.config.ts');
+  return url;
 }
 
 describe('plugin', () => {
@@ -44,7 +43,7 @@ describe('plugin', () => {
     expect(existsSync(join(root, dir, 'LICENSE'))).toBe(true);
   });
 
-  it('points the bundled connector at the same Worker as wrangler.jsonc', () => {
+  it('points the bundled connector at the same Worker as cloudflare.config.ts', () => {
     const url = mcp.mcpServers.sprout.url as string;
     expect(mcp.mcpServers.sprout.type).toBe('http');
     expect(url).toMatch(/^https:\/\/[^/]+\/mcp$/);

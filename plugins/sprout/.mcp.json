@@ -2,7 +2,7 @@
   "mcpServers": {
     "sprout": {
       "type": "http",
-      "url": "https://REPLACE_WITH_YOUR_DOMAIN/mcp"
+      "url": "https://sprout.arushno1.workers.dev/mcp"
     }
   }
 }

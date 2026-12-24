@@ -146,9 +146,10 @@ Nothing here has been created in any account yet. [`docs/DEPLOY.md`](docs/DEPLOY
 1. **Neon.** Create a project and database. Copy two connection strings: the pooled one for the Worker and the direct one for migrations. Run `DATABASE_URL="<direct string>" npm run migrate`.
 2. **Google.** In Google Cloud Console, create an OAuth client of type *Web application*. Add `https://<your domain>/callback` as an authorized redirect URI (and `http://localhost:8787/callback` for local dev). On the consent screen, add only the `openid`, `email` and `profile` scopes.
 3. **Cloudflare.**
-   - `npx wrangler kv namespace create OAUTH_KV`, then put the id in `wrangler.jsonc`.
-   - Set `PUBLIC_URL` in `wrangler.jsonc` to the https origin the Worker will serve from.
-   - `npx wrangler secret put DATABASE_URL` (the pooled string), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+   - `npx cf auth login`, then `npx cf kv namespaces create --title sprout-oauth`, and put the id in `cloudflare.config.ts`.
+   - Set `PUBLIC_URL` in `cloudflare.config.ts` to the https origin the Worker will serve from.
+   - `npm run deploy`, to create the Worker.
+   - `npx cf workers secrets update <NAME> --worker sprout --type secret_text` for `DATABASE_URL` (the pooled string), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
    - `npm run deploy`.
 4. **Plugin.** Put the same URL, plus `/mcp`, in `plugins/sprout/.mcp.json` and push. In claude.ai, Customize > Plugins > Add > Add marketplace `ArushNo1/sprout`, add Sprout, then connect its connector from the plugin's Connectors tab.
 
@@ -160,7 +161,7 @@ Sprout ships as a Claude plugin in [`plugins/sprout`](plugins/sprout): the teach
 
 ## Development
 
-Needs Node 22.18 or newer.
+Needs Node 22.19 or newer.
 
 ```sh
 npm install
