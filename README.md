@@ -4,7 +4,21 @@ Sprout is a study partner that lives inside Claude. You hand Claude your syllabu
 
 It ships as a **hosted MCP connector** for claude.ai (Pro plans and up). Once you connect it, it works in any chat, on the web, the desktop app and your phone, with nothing to install.
 
-> Status: early. This repo is the v2 rewrite. Everything is built; none of it has been deployed or tried in claude.ai yet.
+> Status: early. This repo is the v2 rewrite. It is deployed and works in claude.ai.
+
+## Try it
+
+Add Sprout Learn (see [The plugin](#the-plugin)), then ask Claude:
+
+1. "Add the attached slides to Sprout as BSCI151 Unit 3 and start studying." Claude builds the concept list and starts your first sitting.
+2. "Study BSCI151 Unit 3, and make my sessions longer." Sprout picks what is due, and remembers the preference.
+3. "Show my map for BSCI151 Unit 3." You get the course as a garden, with readiness and what is due.
+
+**Trouble?** If nothing saves, open the plugin's Connectors tab and connect Sprout again. Questions: abodla@umd.edu or [GitHub issues](https://github.com/ArushNo1/sprout/issues).
+
+## Privacy
+
+See the [privacy policy](PRIVACY.md).
 
 ## How it works, in plain terms
 
@@ -68,7 +82,7 @@ Saving a course that already exists updates it, with no question to the student:
 - A new id starts at state 0.
 - An id that's left out is archived. It drops out of study and the map, but its progress is kept, and saving it again later brings it back as it was.
 
-Nothing is deleted, so neither `save_course` nor `forget_course` is marked as destructive, and claude.ai has no reason to stop and ask the student for permission. `forget_course` works the same way: the course is hidden with all its progress, and its name is free for a new course.
+Nothing is deleted, but `save_course` and `forget_course` change what the student already has, so both are marked as destructive, as Anthropic's directory asks of tools that modify data. claude.ai may ask the student to confirm them. `forget_course` works the same way: the course is hidden with all its progress, and its name is free for a new course.
 
 ### The study rules
 
@@ -141,7 +155,7 @@ What happens when a student connects Sprout in claude.ai:
 
 ## Setup
 
-Nothing here has been created in any account yet. [`docs/DEPLOY.md`](docs/DEPLOY.md) walks through every step in order, with checks and fixes for common problems. In short:
+These steps are for deploying your own copy. [`docs/DEPLOY.md`](docs/DEPLOY.md) walks through every step in order, with checks and fixes for common problems. In short:
 
 1. **Neon.** Create a project and database. Copy two connection strings: the pooled one for the Worker and the direct one for migrations. Run `DATABASE_URL="<direct string>" npm run migrate`.
 2. **Google.** In Google Cloud Console, create an OAuth client of type *Web application*. Add `https://<your domain>/callback` as an authorized redirect URI (and `http://localhost:8787/callback` for local dev). On the consent screen, add only the `openid`, `email` and `profile` scopes.

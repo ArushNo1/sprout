@@ -1,4 +1,4 @@
-# Sprout
+# Sprout Learn
 
 Study a course with Claude, and keep your progress between chats.
 
@@ -19,3 +19,7 @@ After you add the plugin, open its **Connectors** tab, add the sprout-learn conn
 ## Data
 
 The connector sends Sprout's server your concept list for each course (names, short summaries, check questions and answer keys), the point scores Claude gives your answers, short notes Claude writes about what was hard or missing, and any study preferences you state. It stores those along with your Google name and email. It never receives your course files or the words of your answers, and it never calls an AI model.
+
+## Privacy and support
+
+[Privacy policy](https://github.com/ArushNo1/sprout/blob/main/PRIVACY.md). Questions or deletion requests: abodla@umd.edu

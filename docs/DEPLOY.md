@@ -150,6 +150,17 @@ Run the migrations first, because new code may expect new columns or tables.
 
 When you change the skill or `.mcp.json`, raise `version` in `plugins/sprout-learn/.claude-plugin/plugin.json` and push to `main`. People who added the marketplace get the new version when it syncs, or straight away if they press **Check for updates** on the plugin. The server and the plugin deploy separately, so a skill change needs no Worker deploy, and a server change needs no new plugin version.
 
+## Deleting someone's data
+
+The [privacy policy](../PRIVACY.md) promises to delete a person's data within 30 days of an email from the address they sign in with. Check the request came from that address, then:
+
+```sh
+DATABASE_URL="<direct string>" npm run delete-student -- them@example.com        # shows what would go
+DATABASE_URL="<direct string>" npm run delete-student -- them@example.com --yes  # deletes it for good
+```
+
+This removes their account, courses, progress and preferences. Their old sign-in tokens then point at nothing and expire on their own.
+
 ## When something goes wrong
 
 - **Google says `redirect_uri_mismatch`:** the redirect URI in the Google client has to be exactly `PUBLIC_URL` + `/callback`, with `https` and no trailing slash.

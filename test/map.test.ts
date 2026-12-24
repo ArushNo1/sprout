@@ -1,5 +1,5 @@
 import { JSDOM } from 'jsdom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type MapData, READINESS_TARGET, buildMap, readiness, rows } from '../src/map/data';
 import { MAP_HTML, MAP_URI } from '../src/map/view';
 import { freshDb, makeStudent } from './helpers/db';
@@ -135,8 +135,8 @@ describe('map card page', () => {
 
   it('says hello to the host and draws the garden from the tool result', async () => {
     const { doc, sent, fromHost } = open();
-    await tick();
-    expect(sent.map((m) => m.method)).toEqual(expect.arrayContaining(['ui/initialize', 'ui/notifications/initialized']));
+    // The handshake takes two round trips, which a busy machine may not finish in one tick.
+    await vi.waitFor(() => expect(sent.map((m) => m.method)).toEqual(expect.arrayContaining(['ui/initialize', 'ui/notifications/initialized'])));
     expect(doc.body.textContent).toMatch(/Loading your garden/);
 
     fromHost({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [], structuredContent: sample } });

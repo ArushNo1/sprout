@@ -42,7 +42,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         exam_date: examDateSchema.optional().describe('Exam date as YYYY-MM-DD, if known'),
         nodes: z.array(nodeSchema).min(1).describe('The node bank, in teaching order'),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ course, exam_date, nodes }) => {
       const graph = checkGraph(nodes);
@@ -110,7 +110,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       description:
         "Takes one of the student's courses off their list, so it no longer shows up anywhere and its name is free to use again. Its progress is kept out of sight, not deleted.",
       inputSchema: { course: courseArg },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ course }) => {
       const result = await forgetCourse(ctx.db, ctx.studentId, course);
