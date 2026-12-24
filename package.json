@@ -6,11 +6,11 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.19"
   },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "cf dev",
+    "deploy": "cf deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "migrate": "node scripts/migrate.ts"
@@ -22,6 +22,8 @@
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^1.5.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "@neon/config": "^1.19.0",
+    "@neon/env": "^2.1.32",
     "@neondatabase/serverless": "^1.2.2",
     "zod": "^4.6.7"
   },
@@ -30,6 +32,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
+    "cf": "^1.4.0",
     "jsdom": "^31.3.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
