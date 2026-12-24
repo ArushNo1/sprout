@@ -74,7 +74,7 @@ Sprout only asks Google for the student's name and email, which are non-sensitiv
 
 1. In Google Cloud Console, create a project named `Sprout`, or pick an existing one.
 2. Open **Google Auth Platform** (it may be called **OAuth consent screen**) and set it up:
-   - **Branding:** app name `Sprout` and your support email. Leave the logo empty, because adding one makes Google want to verify the brand.
+   - **Branding:** app name `Sprout Learn` and your support email. Leave the logo empty, because adding one makes Google want to verify the brand.
    - **Audience:** External.
    - **Data access:** add only `openid`, `.../auth/userinfo.email` and `.../auth/userinfo.profile`.
 3. Under **Clients**, create a client of type **Web application**. Add two authorized redirect URIs:
@@ -134,6 +134,17 @@ Claude Code picks the plugin up from your account at its next start. On its own,
 ## 8. Try it
 
 Start a new chat, attach a syllabus or a set of slides, and say something like "add this to Sprout as BSCI151 Unit 3 and start studying". Claude should call `save_course`, then `start_session`, and teach the first bites. "Show my map" calls `show_map`, and the garden card appears in the chat.
+
+## 9. Get listed so people can search for it
+
+Until Sprout Learn is in Anthropic's directory, **Customize > Plugins** search only finds it for people who already added the `ArushNo1/sprout` marketplace, and claude.ai shows a stand-in picture for it. Once it's listed, anyone on a paid plan can search "Sprout Learn" and get it with its icon.
+
+It takes two submissions from [claude.ai/directory/manage](https://claude.ai/directory/manage) > **Submit new**, connector first:
+
+1. **MCP connector:** paste `https://sprout-learn.arushno1.workers.dev/mcp`. Name it `Sprout Learn`, upload `plugins/sprout-learn/.claude-plugin/icon.png` as the icon, and give a throwaway Google account with one course and some progress as the reviewer test account. It's an MCP App, so it also needs 3 to 5 PNG screenshots of the map card, at least 1000px wide.
+2. **Plugin bundle:** repository `ArushNo1/sprout`, plugin path `plugins/sprout-learn`. The listing reads its name, icon and links from `plugin.json`. Pair it with the connector listing once both are in.
+
+The Worker also serves the icon itself, at `/favicon.ico` and `/icon.png`, and in the MCP server's `icons`, for apps that show a connector by its own address before it's listed.
 
 ## Updating later
 

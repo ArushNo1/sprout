@@ -1,12 +1,28 @@
 {
   "name": "sprout-learn",
   "displayName": "Sprout Learn",
-  "version": "0.3.1",
-  "description": "Study a course with Claude. Sprout keeps track of what you know across chats, decides what to teach and when to review it, and shows your progress as a garden.",
-  "author": { "name": "Arush Bodla", "url": "https://github.com/ArushNo1" },
+  "version": "0.3.2",
+  "description": "Sprout Learn: study a course with Claude. It keeps track of what you know across chats, decides what to teach and when to review it, and shows your progress as a garden.",
+  "author": {
+    "name": "Arush Bodla",
+    "url": "https://github.com/ArushNo1"
+  },
   "homepage": "https://github.com/ArushNo1/sprout",
   "repository": "https://github.com/ArushNo1/sprout",
   "license": "MIT",
+  "keywords": [
+    "sprout",
+    "sprout learn",
+    "study",
+    "studying",
+    "learning",
+    "spaced repetition",
+    "flashcards",
+    "quiz",
+    "exam prep",
+    "course",
+    "tutor"
+  ],
   "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://github.com/ArushNo1/sprout#readme",
   "supportUrl": "https://github.com/ArushNo1/sprout/issues",
