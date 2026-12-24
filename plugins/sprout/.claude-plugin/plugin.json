@@ -1,0 +1,10 @@
+{
+  "name": "sprout",
+  "displayName": "Sprout",
+  "version": "0.1.0",
+  "description": "Study a course with Claude. Sprout keeps track of what you know across chats, decides what to teach and when to review it, and shows your progress as a garden.",
+  "author": { "name": "Arush Bodla", "url": "https://github.com/ArushNo1" },
+  "homepage": "https://github.com/ArushNo1/sprout",
+  "repository": "https://github.com/ArushNo1/sprout",
+  "license": "MIT"
+}

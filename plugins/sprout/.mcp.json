@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sprout": {
+      "type": "http",
+      "url": "https://sprout.arushno1.workers.dev/mcp"
+    }
+  }
+}

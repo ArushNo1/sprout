@@ -13,7 +13,8 @@
     "deploy": "cf deploy",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "migrate": "node scripts/migrate.ts"
+    "migrate": "node scripts/migrate.ts",
+    "plugin:zip": "mkdir -p dist && rm -f dist/sprout-plugin.zip && cd plugins && zip -rq ../dist/sprout-plugin.zip sprout -x '*.DS_Store'"
   },
   "repository": {
     "type": "git",
