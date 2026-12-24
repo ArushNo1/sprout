@@ -1,6 +1,6 @@
 ---
-name: sprout
-description: Teach a student their course with the Sprout connector. Use when the student says "study", "Sprout", asks to add a class or attaches a syllabus, slides or exam guide for studying, or asks how they're doing in a course they saved in Sprout.
+name: sprout-learn
+description: Teach a student their course with the sprout-learn connector. Use when the student says "study", "Sprout", asks to add a class or attaches a syllabus, slides or exam guide for studying, or asks how they're doing in a course they saved in Sprout.
 ---
 
 # Studying with Sprout

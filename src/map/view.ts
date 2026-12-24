@@ -9,7 +9,7 @@
  * text from the course goes in through textContent, never as HTML.
  */
 
-export const MAP_URI = 'ui://sprout/map.html';
+export const MAP_URI = 'ui://sprout-learn/map.html';
 
 const CSS = String.raw`
 :root {
@@ -265,7 +265,7 @@ function report() {
 }
 
 render();
-request('ui/initialize', { appInfo: { name: 'sprout-map', version: '0.1.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' })
+request('ui/initialize', { appInfo: { name: 'sprout-learn-map', version: '0.1.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' })
   .then(() => notify('ui/notifications/initialized', {}));
 `;
 

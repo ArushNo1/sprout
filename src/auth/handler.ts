@@ -6,7 +6,7 @@ import { GoogleSignInError, exchangeGoogleCode, fetchGoogleProfile, googleAuthor
 import { consentPage, errorPage } from './pages';
 
 /** Sprout grants one scope: use this student's Sprout data. */
-export const SPROUT_SCOPE = 'sprout';
+export const SPROUT_SCOPE = 'sprout-learn';
 
 export interface AuthDeps {
   openDb(env: Env): ClosableDb;

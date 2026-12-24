@@ -54,7 +54,7 @@ async function connect(t: Awaited<ReturnType<typeof setup>>) {
     code_challenge: pkce.challenge,
     code_challenge_method: 'S256',
     state: 'claude-state',
-    scope: 'sprout',
+    scope: 'sprout-learn',
     resource: `${ORIGIN}/mcp`,
   })) authorize.searchParams.set(k, v);
 
@@ -160,7 +160,7 @@ describe('connecting Sprout from Claude', () => {
     });
     expect(res.status).toBe(200);
     const rpc = (await res.json()) as { result: { serverInfo: { name: string } } };
-    expect(rpc.result.serverInfo.name).toBe('sprout');
+    expect(rpc.result.serverInfo.name).toBe('sprout-learn');
   });
 
   it('sends the student back to Claude with access_denied on Deny', async () => {
@@ -175,7 +175,7 @@ describe('connecting Sprout from Claude', () => {
     const jar = new CookieJar();
     const consent = await t.call(
       `/authorize?response_type=code&client_id=${client_id}&redirect_uri=${encodeURIComponent(CLAUDE_CALLBACK)}` +
-        `&code_challenge=${pkce.challenge}&code_challenge_method=S256&state=s1&scope=sprout`,
+        `&code_challenge=${pkce.challenge}&code_challenge_method=S256&state=s1&scope=sprout-learn`,
     );
     jar.take(consent);
     const handle = /name="handle" value="([^"]+)"/.exec(await consent.text())![1]!;
@@ -201,7 +201,7 @@ describe('connecting Sprout from Claude', () => {
     const pkce = await pkcePair();
     const consent = await t.call(
       `/authorize?response_type=code&client_id=${client_id}&redirect_uri=${encodeURIComponent(CLAUDE_CALLBACK)}` +
-        `&code_challenge=${pkce.challenge}&code_challenge_method=S256&state=s1&scope=sprout`,
+        `&code_challenge=${pkce.challenge}&code_challenge_method=S256&state=s1&scope=sprout-learn`,
     );
     const handle = /name="handle" value="([^"]+)"/.exec(await consent.text())![1]!;
     const forged = await t.call('/authorize', {

@@ -7,7 +7,7 @@ You'll end up with:
 - a Neon Postgres database holding the tables,
 - a Cloudflare Worker at `https://sprout.<your-subdomain>.workers.dev`,
 - a Google OAuth client that the Worker uses to sign students in,
-- the Sprout plugin added in claude.ai, which bundles the connector and the teaching skill.
+- the Sprout Learn plugin added in claude.ai, which bundles the connector and the teaching skill.
 
 Keep a scratch note open. You'll collect five values along the way: two Neon connection strings, the Worker URL, and the Google client ID and secret. None of them go in the repo except the Worker URL.
 
@@ -66,7 +66,7 @@ The Cloudflare steps use [`cf`](https://developers.cloudflare.com/cf/), Cloudfla
    The output ends with a URL like `https://sprout.<your-subdomain>.workers.dev`. If this is your first Worker, Cloudflare may ask you to pick the subdomain first. The Worker can't sign anyone in yet. That's expected.
 
 4. In `cloudflare.config.ts`, set `PUBLIC_URL` to that URL, with `https` and no trailing slash.
-5. In `plugins/sprout/.mcp.json`, set `url` to the same URL with `/mcp` on the end. `npm test` fails if the two don't match, so you can't ship one without the other.
+5. In `plugins/sprout-learn/.mcp.json`, set `url` to the same URL with `/mcp` on the end. `npm test` fails if the two don't match, so you can't ship one without the other.
 
 ## 3. Google: the sign-in client
 
@@ -101,7 +101,7 @@ Replace the URL with yours:
 
 ```sh
 curl https://sprout.<your-subdomain>.workers.dev/health
-# {"name":"sprout","ok":true}
+# {"name":"sprout-learn","ok":true}
 
 curl https://sprout.<your-subdomain>.workers.dev/.well-known/oauth-authorization-server
 # JSON whose authorization_endpoint and token_endpoint start with your URL
@@ -114,22 +114,22 @@ If the second one shows a URL that isn't yours, `PUBLIC_URL` wasn't set before t
 
 ## 6. GitHub: publish the plugin
 
-The plugin is the `plugins/sprout` folder: the teaching skill and a pointer to your Worker's `/mcp`. The repo root holds `.claude-plugin/marketplace.json`, which makes the whole repo a plugin marketplace that claude.ai can read.
+The plugin is the `plugins/sprout-learn` folder: the teaching skill and a pointer to your Worker's `/mcp`. The repo root holds `.claude-plugin/marketplace.json`, which makes the whole repo a plugin marketplace that claude.ai can read.
 
-Commit the changes from step 2 (the KV id and `PUBLIC_URL` in `cloudflare.config.ts`, and the URL in `plugins/sprout/.mcp.json`) and push them to `main`. Neither is a secret: everyone who installs the plugin gets its files, so never put a key in `.mcp.json`.
+Commit the changes from step 2 (the KV id and `PUBLIC_URL` in `cloudflare.config.ts`, and the URL in `plugins/sprout-learn/.mcp.json`) and push them to `main`. Neither is a secret: everyone who installs the plugin gets its files, so never put a key in `.mcp.json`.
 
 The repo is public, so anyone you give its name to can add the marketplace. If you make it private later, people need to connect GitHub and give the Claude GitHub App access to it when they add it.
 
 ## 7. Claude: add the plugin and connect
 
 1. In claude.ai or the desktop app, go to **Customize > Plugins > Add > Add marketplace** and enter `ArushNo1/sprout`.
-2. Find **Sprout** in the list and add it. That adds the teaching skill straight away, but not the connector.
-3. Open the plugin and go to its **Connectors** tab. The Sprout connector shows **Not added**. Add it, then press **Connect**. You'll see Sprout's consent page, then Google's sign-in, then you're sent back to claude.ai. Your student row is created on that first sign-in.
-4. In a chat, ask which skills you have from plugins. Sprout should be one of them.
+2. Find **Sprout Learn** in the list and add it. That adds the teaching skill straight away, but not the connector.
+3. Open the plugin and go to its **Connectors** tab. The sprout-learn connector shows **Not added**. Add it, then press **Connect**. You'll see Sprout's consent page, then Google's sign-in, then you're sent back to claude.ai. Your student row is created on that first sign-in.
+4. In a chat, ask which skills you have from plugins. Sprout Learn should be one of them.
 
-To try the plugin before pushing, run `npm run plugin:zip` and use **Customize > Plugins > Add > Upload plugin** with `dist/sprout-plugin.zip` instead. That copy doesn't update itself, so remove it once you switch to the marketplace.
+To try the plugin before pushing, run `npm run plugin:zip` and use **Customize > Plugins > Add > Upload plugin** with `dist/sprout-learn-plugin.zip` instead. That copy doesn't update itself, so remove it once you switch to the marketplace.
 
-Claude Code picks the plugin up from your account at its next start. On its own, it installs with `/plugin install sprout --marketplace ArushNo1/sprout`.
+Claude Code picks the plugin up from your account at its next start. On its own, it installs with `/plugin install sprout-learn --marketplace ArushNo1/sprout`.
 
 ## 8. Try it
 
@@ -148,14 +148,14 @@ npm run deploy
 
 Run the migrations first, because new code may expect new columns or tables.
 
-When you change the skill or `.mcp.json`, raise `version` in `plugins/sprout/.claude-plugin/plugin.json` and push to `main`. People who added the marketplace get the new version when it syncs, or straight away if they press **Check for updates** on the plugin. The server and the plugin deploy separately, so a skill change needs no Worker deploy, and a server change needs no new plugin version.
+When you change the skill or `.mcp.json`, raise `version` in `plugins/sprout-learn/.claude-plugin/plugin.json` and push to `main`. People who added the marketplace get the new version when it syncs, or straight away if they press **Check for updates** on the plugin. The server and the plugin deploy separately, so a skill change needs no Worker deploy, and a server change needs no new plugin version.
 
 ## When something goes wrong
 
 - **Google says `redirect_uri_mismatch`:** the redirect URI in the Google client has to be exactly `PUBLIC_URL` + `/callback`, with `https` and no trailing slash.
 - **Google says the app is in testing or access is blocked:** publish the app (step 3.4) or add the account as a test user.
-- **claude.ai says it couldn't connect:** check the three `curl` commands in step 5, and that `plugins/sprout/.mcp.json` on `main` has your real URL. Then run `npx cf observability tail --worker sprout` and press Connect again, to watch the Worker's logs live.
-- **The plugin won't install:** the upload or marketplace has to find `.claude-plugin/plugin.json` at the top of the plugin folder. Run `claude plugin validate ./plugins/sprout` if you have Claude Code. It also warns about a missing icon and privacy policy, which only matter for Anthropic's directory.
+- **claude.ai says it couldn't connect:** check the three `curl` commands in step 5, and that `plugins/sprout-learn/.mcp.json` on `main` has your real URL. Then run `npx cf observability tail --worker sprout` and press Connect again, to watch the Worker's logs live.
+- **The plugin won't install:** the upload or marketplace has to find `.claude-plugin/plugin.json` at the top of the plugin folder. Run `claude plugin validate ./plugins/sprout-learn` if you have Claude Code. It also warns about a missing icon and privacy policy, which only matter for Anthropic's directory.
 - **A tool answers with a database error:** the migrations probably haven't run against this database. Run step 1.3 again, and check that `DATABASE_URL` in Cloudflare is the pooled string for the same Neon project.
 - **You want to start over:** forgetting a course in Sprout only hides it. To wipe everything, create a new Neon database, run step 1.3 against it, and point the `DATABASE_URL` secret at its pooled string. To sign everyone out, create a new KV namespace and put its id in `cloudflare.config.ts`.
 

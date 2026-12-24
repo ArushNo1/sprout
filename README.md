@@ -151,13 +151,13 @@ Nothing here has been created in any account yet. [`docs/DEPLOY.md`](docs/DEPLOY
    - `npm run deploy`, to create the Worker.
    - `npx cf workers secrets update <NAME> --worker sprout --type secret_text` for `DATABASE_URL` (the pooled string), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
    - `npm run deploy`.
-4. **Plugin.** Put the same URL, plus `/mcp`, in `plugins/sprout/.mcp.json` and push. In claude.ai, Customize > Plugins > Add > Add marketplace `ArushNo1/sprout`, add Sprout, then connect its connector from the plugin's Connectors tab.
+4. **Plugin.** Put the same URL, plus `/mcp`, in `plugins/sprout-learn/.mcp.json` and push. In claude.ai, Customize > Plugins > Add > Add marketplace `ArushNo1/sprout`, add Sprout Learn, then connect its connector from the plugin's Connectors tab.
 
 For local dev, copy `.dev.vars.example` to `.dev.vars` and fill it in.
 
 ## The plugin
 
-Sprout ships as a Claude plugin in [`plugins/sprout`](plugins/sprout): the teaching skill (`skills/sprout/SKILL.md`) plus `.mcp.json`, which points at the Worker's `/mcp`. The repo root's `.claude-plugin/marketplace.json` makes this repo a plugin marketplace, so people add Sprout in claude.ai with **Customize > Plugins > Add > Add marketplace** and `ArushNo1/sprout`. Adding the plugin brings the skill. The connector is added and signed in from the plugin's Connectors tab. `npm run plugin:zip` builds `dist/sprout-plugin.zip` for **Upload plugin**.
+Sprout ships as a Claude plugin in [`plugins/sprout-learn`](plugins/sprout-learn): the teaching skill (`skills/sprout-learn/SKILL.md`) plus `.mcp.json`, which points at the Worker's `/mcp`. The repo root's `.claude-plugin/marketplace.json` makes this repo a plugin marketplace, so people add Sprout Learn in claude.ai with **Customize > Plugins > Add > Add marketplace** and `ArushNo1/sprout`. Adding the plugin brings the skill. The connector is added and signed in from the plugin's Connectors tab. `npm run plugin:zip` builds `dist/sprout-learn-plugin.zip` for **Upload plugin**.
 
 ## Development
 
