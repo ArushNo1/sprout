@@ -9,7 +9,7 @@ export interface ToolContext {
   now: () => Date;
 }
 
-export const SERVER_INFO = { name: 'sprout', version: '0.1.0' } as const;
+export const SERVER_INFO = { name: 'sprout-learn', version: '0.1.0' } as const;
 
 /** Sent to clients that read server instructions. The same format also rides in every start_session result. */
 export const SERVER_INSTRUCTIONS = [

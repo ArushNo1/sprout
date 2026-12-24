@@ -6,7 +6,7 @@ describe('health check', () => {
     for (const path of ['/', '/health']) {
       const res = handleRequest(new Request(`https://sprout.test${path}`));
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ name: 'sprout', ok: true });
+      expect(await res.json()).toEqual({ name: 'sprout-learn', ok: true });
     }
   });
 

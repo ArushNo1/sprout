@@ -40,7 +40,7 @@ describe('consent page', () => {
         redirectUri: 'http://localhost:3000/cb',
         redirectHost: 'localhost',
         redirectIsLoopback: true,
-        scope: ['sprout'],
+        scope: ['sprout-learn'],
       } as never,
       'h"1',
     );

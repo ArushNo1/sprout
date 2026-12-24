@@ -1,5 +1,5 @@
 {
-  "name": "sprout-study",
+  "name": "sprout-learn",
   "description": "Sprout: study a course with Claude, with progress kept between chats.",
   "owner": {
     "name": "Arush Bodla",
@@ -7,8 +7,8 @@
   },
   "plugins": [
     {
-      "name": "sprout",
-      "source": "./plugins/sprout",
+      "name": "sprout-learn",
+      "source": "./plugins/sprout-learn",
       "description": "Teaches your course in short bites, checks what stuck, and brings it back before you forget it."
     }
   ]

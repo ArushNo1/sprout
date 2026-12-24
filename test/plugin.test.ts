@@ -29,8 +29,8 @@ describe('plugin', () => {
   });
 
   it('bundles the teaching skill, with its name matching its folder', () => {
-    const skill = readFileSync(join(root, dir, 'skills/sprout/SKILL.md'), 'utf8');
-    expect(skill).toMatch(/^---\nname: sprout\ndescription: .+\n---\n/);
+    const skill = readFileSync(join(root, dir, 'skills/sprout-learn/SKILL.md'), 'utf8');
+    expect(skill).toMatch(/^---\nname: sprout-learn\ndescription: .+\n---\n/);
   });
 
   it('has a README of at least 40 words and a license, as the directory asks', () => {
@@ -44,8 +44,8 @@ describe('plugin', () => {
   });
 
   it('points the bundled connector at the same Worker as cloudflare.config.ts', () => {
-    const url = mcp.mcpServers.sprout.url as string;
-    expect(mcp.mcpServers.sprout.type).toBe('http');
+    const url = mcp.mcpServers['sprout-learn'].url as string;
+    expect(mcp.mcpServers['sprout-learn'].type).toBe('http');
     expect(url).toMatch(/^https:\/\/[^/]+\/mcp$/);
     const origin = publicUrl().replace(/\/+$/, '');
     // Both stay placeholders until the first deploy; once either is real, they must agree.

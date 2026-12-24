@@ -10,7 +10,7 @@ export type { Env } from './env';
 export function handleRequest(request: Request): Response {
   const url = new URL(request.url);
   if (url.pathname === '/' || url.pathname === '/health') {
-    return Response.json({ name: 'sprout', ok: true });
+    return Response.json({ name: 'sprout-learn', ok: true });
   }
   return new Response('Not found', { status: 404 });
 }
