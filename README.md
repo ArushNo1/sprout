@@ -168,7 +168,7 @@ npm run migrate   # apply migrations to DATABASE_URL
 
 ## Credits
 
-Sprout started as a team project at MHacks 2026, where it took 3rd place in the Fetch.ai track. Thanks to the first-version team, **Ashmith Yaramada**, **Pranav Divichenchu** and **Nishanth Yeniebera**, who built it with Arush Bodla. Their version is at [ArushNo1/sprout-uagents](https://github.com/ArushNo1/sprout-uagents) and [sproutlearn.tech](https://sproutlearn.tech).
+Sprout started as a team project at MHacks 2026, where it took 3rd place in the Fetch.ai track. Thanks to the first-version team, **Ashmith Yaramada**, **Pranav Divichenchu** and **Nishanth Yeniebera**, who built it with Arush Bodla. Their version is at [ArushNo1/sprout-uagent](https://github.com/ArushNo1/sprout-uagent) and [sproutlearn.tech](https://sproutlearn.tech).
 
 ## License
 
