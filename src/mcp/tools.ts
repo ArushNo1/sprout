@@ -2,7 +2,10 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { checkGraph, courseNameSchema, examDateSchema, nodeIdSchema, nodeSchema } from '../courses/nodeBank';
-import { forgetCourse, saveCourse } from '../courses/store';
+import { findCourse, forgetCourse, listCourseNames, saveCourse } from '../courses/store';
+import { buildMap, mapSummary } from '../map/data';
+import { MAP_HTML, MAP_URI } from '../map/view';
+import { loadCourseNodes } from '../state/store';
 import { saveRule } from '../rules/store';
 import { recordResults, startSession } from '../study/session';
 import type { ToolContext } from './server';
@@ -21,10 +24,8 @@ function fail(message: string, details?: string[]): CallToolResult {
 const noCourse = (course: string, courses: string[]): CallToolResult =>
   fail(`No course named "${course}".`, courses.length ? [`Saved courses: ${courses.join(', ')}`] : ['No courses are saved yet.']);
 
-const notYet = (tool: string): CallToolResult =>
-  fail(
-    `${tool} isn't available yet: Sprout's study rules (how states change, recall timing, what comes next) are still being written. Everything else works.`,
-  );
+/** The MIME type that marks a resource as an MCP App page. */
+const MCP_APP_MIME = 'text/html;profile=mcp-app';
 
 const courseArg = courseNameSchema.describe('The course name, as saved with save_course');
 
@@ -193,15 +194,31 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     },
   );
 
+  // The map card is an MCP App: claude.ai fetches this page and shows it inline, then hands it show_map's result.
+  server.registerResource(
+    'map',
+    MAP_URI,
+    { title: 'Sprout course map', description: 'The garden view of a course', mimeType: MCP_APP_MIME },
+    async () => ({
+      contents: [{ uri: MAP_URI, mimeType: MCP_APP_MIME, text: MAP_HTML, _meta: { ui: { prefersBorder: false } } }],
+    }),
+  );
+
   server.registerTool(
     'show_map',
     {
       title: 'Show course map',
-      description: "Shows the course's concept map with the student's progress. Not available yet.",
+      description:
+        "Shows the course as a map card: one plant per concept, growing as the student learns it, with prerequisites above what they unlock, overall readiness, and what's due for review. Also returns a one-paragraph text summary.",
       inputSchema: { course: courseArg },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      _meta: { ui: { resourceUri: MAP_URI }, 'ui/resourceUri': MAP_URI },
     },
-    // TODO(map-card): return the MCP App map card, matching the sprout-uagents / sproutlearn.tech UI.
-    async () => notYet('show_map'),
+    async ({ course }) => {
+      const found = await findCourse(ctx.db, ctx.studentId, course);
+      if (!found) return noCourse(course, await listCourseNames(ctx.db, ctx.studentId));
+      const map = buildMap(found.name, await loadCourseNodes(ctx.db, ctx.studentId, found.id), ctx.now());
+      return { content: [{ type: 'text', text: mapSummary(map) }], structuredContent: map as unknown as Record<string, unknown> };
+    },
   );
 }

@@ -208,12 +208,3 @@ describe('forget_course', () => {
     expect(res.text).toMatch(/No courses are saved yet/);
   });
 });
-
-describe('show_map', () => {
-  it('says plainly that it is not built yet', async () => {
-    const { call } = await setup();
-    const res = await call('show_map', { course: 'Bio' });
-    expect(res.isError).toBe(true);
-    expect(res.text).toMatch(/isn't available yet/);
-  });
-});

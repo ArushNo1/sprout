@@ -4,7 +4,7 @@ Sprout is a study partner that lives inside Claude. You hand Claude your syllabu
 
 It ships as a **hosted MCP connector** for claude.ai (Pro plans and up). Once you connect it, it works in any chat, on the web, the desktop app and your phone, with nothing to install.
 
-> Status: early. This repo is the v2 rewrite. The server, sign-in, database, course tools and study loop work; the map card is next.
+> Status: early. This repo is the v2 rewrite. Everything is built; none of it has been deployed or tried in claude.ai yet.
 
 ## How it works, in plain terms
 
@@ -32,7 +32,7 @@ Claude sees six tools. Each one does one job and answers with a small JSON resul
 | `forget_course` | Hides a course from the student's list. Nothing is deleted. | Working |
 | `start_session` | Opens a sitting and returns its plan: due recalls, what to teach, the student's rules, the format | Working |
 | `record_results` | Takes one block of graded answers and says what's left of the sitting | Working |
-| `show_map` | The course map card | Waiting on the map card |
+| `show_map` | The course map card, plus a one-paragraph text summary | Working |
 
 ### The node bank
 
@@ -94,6 +94,16 @@ All of them live in [`src/state/rules.ts`](src/state/rules.ts) as plain function
 - **Every answer is logged** in `attempt` with the server's time, so a mastery model like BKT can be fitted later from real data.
 
 The exam date has no effect on timing yet.
+
+### The map card
+
+`show_map` returns the course as data, and claude.ai draws it with [`src/map/view.ts`](src/map/view.ts), a self-contained page shown inline as an [MCP App](https://github.com/modelcontextprotocol/ext-apps). It keeps the first Sprout's garden look: one plant per concept, a seed until it's started and a flower once it's retained, with prerequisites on the rows above what they unlock. A drooping plant is due for review. Tapping a plant shows what it builds on and what it unlocks.
+
+Readiness is the weighted share of credit across the course (state 0 or 1 is worth 0.15, 2 is 0.5, 3 is 0.8, 4 is 0.85, 5 is 1), against a target of 90%.
+
+![Map card preview](docs/map-card-preview.png)
+
+The preview is the page rendered with sample data, not a screenshot from claude.ai.
 
 ## Database
 
