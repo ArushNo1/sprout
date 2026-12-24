@@ -60,9 +60,11 @@ describe('node bank checks', () => {
     expect(() => nodeSchema.parse({ ...base, weight: 4 })).toThrow();
     expect(() => nodeSchema.parse({ ...base, weight: 2.5 })).toThrow();
     expect(() => nodeSchema.parse({ ...base, lane: 'x' })).toThrow();
+    expect(() => nodeSchema.parse({ ...base, checks: [{ question: 'q' }, { question: 'q2', answer_key: ['a'] }] })).toThrow();
+    expect(() => nodeSchema.parse({ ...base, checks: [{ question: 'q', answer_key: 'a' }, { question: 'q2', answer_key: ['a'] }] })).toThrow();
+    expect(() => nodeSchema.parse({ ...base, checks: [{ question: 'q', answer_key: [] }, { question: 'q2', answer_key: ['a'] }] })).toThrow();
     expect(() => nodeSchema.parse({ ...base, id: 'Has Spaces' })).toThrow();
     const { id: _drop, ...noId } = base;
     expect(() => nodeSchema.parse(noId)).toThrow();
-    expect(() => nodeSchema.parse({ ...base, checks: [{ question: 'q' }, { question: 'q2', answer_key: 'a' }] })).toThrow();
   });
 });

@@ -24,8 +24,8 @@ export async function connectClient(db: Db, studentId: string, now = () => new D
 /** A small valid node bank. */
 export function sampleNodes() {
   const checks = (c: string) => [
-    { question: `What is ${c}?`, answer_key: `${c} is ...` },
-    { question: `Give an example of ${c}.`, answer_key: 'Any correct example' },
+    { question: `What is ${c}?`, answer_key: [`Defines ${c}`, 'Names the gradient'] },
+    { question: `Give an example of ${c}.`, answer_key: ['Any correct example'] },
   ];
   return [
     { id: 'diffusion', concept: 'Diffusion', summary: 'Net movement down a concentration gradient.', checks: checks('diffusion'), weight: 2 } as Record<string, any>,

@@ -11,9 +11,17 @@ export interface ToolContext {
 
 export const SERVER_INFO = { name: 'sprout', version: '0.1.0' } as const;
 
+/** Sent to clients that read server instructions. The same format also rides in every start_session result. */
+export const SERVER_INSTRUCTIONS = [
+  'Sprout stores a student\'s courses and study progress and decides what to study next.',
+  'To add a course: read the student\'s files, write a node bank, and call save_course.',
+  'To study: call start_session, teach and check what it returns, then send the block\'s graded answers to record_results.',
+  'The server decides states, recall timing and what comes next.',
+].join(' ');
+
 /** Builds the MCP server for one signed-in student. */
 export function createSproutServer(ctx: ToolContext): McpServer {
-  const server = new McpServer(SERVER_INFO);
+  const server = new McpServer(SERVER_INFO, { instructions: SERVER_INSTRUCTIONS });
   registerTools(server, ctx);
   return server;
 }

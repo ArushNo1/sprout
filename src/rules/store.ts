@@ -4,7 +4,15 @@ import { findCourse, listCourseNames } from '../courses/store';
 export const MAX_RULES_PER_STUDENT = 100;
 
 export type SaveRuleResult =
-  | { ok: true; ruleId: string; rule: string; course: string | null; duplicate: boolean; totalRules: number }
+  | {
+      ok: true;
+      ruleId: string;
+      rule: string;
+      course: string | null;
+      duplicate: boolean;
+      totalRules: number;
+      bitesPerSitting: number | null;
+    }
   | { ok: false; error: 'course_not_found'; courses: string[] }
   | { ok: false; error: 'too_many_rules' };
 
@@ -14,7 +22,7 @@ export type SaveRuleResult =
  */
 export async function saveRule(
   db: Db,
-  input: { studentId: string; text: string; course?: string },
+  input: { studentId: string; text: string; course?: string; bitesPerSitting?: number },
 ): Promise<SaveRuleResult> {
   return db.transaction(async (tx) => {
     let courseId: string | null = null;
@@ -35,15 +43,19 @@ export async function saveRule(
        where student_id = $1 and course_id is not distinct from $2 and lower(text) = lower($3)`,
       [input.studentId, courseId, text],
     );
+    const bites = input.bitesPerSitting ?? null;
     if (same.rows[0]) {
-      return { ok: true, ruleId: same.rows[0].id, rule: text, course: courseName, duplicate: true, totalRules: await count() };
+      if (bites !== null) {
+        await tx.query('update study_rule set bites_per_sitting = $2 where id = $1', [same.rows[0].id, bites]);
+      }
+      return { ok: true, ruleId: same.rows[0].id, rule: text, course: courseName, duplicate: true, totalRules: await count(), bitesPerSitting: bites };
     }
     if ((await count()) >= MAX_RULES_PER_STUDENT) return { ok: false, error: 'too_many_rules' };
 
     const { rows } = await tx.query<{ id: string }>(
-      'insert into study_rule (student_id, course_id, text) values ($1, $2, $3) returning id',
-      [input.studentId, courseId, text],
+      'insert into study_rule (student_id, course_id, text, bites_per_sitting) values ($1, $2, $3, $4) returning id',
+      [input.studentId, courseId, text, bites],
     );
-    return { ok: true, ruleId: rows[0]!.id, rule: text, course: courseName, duplicate: false, totalRules: await count() };
+    return { ok: true, ruleId: rows[0]!.id, rule: text, course: courseName, duplicate: false, totalRules: await count(), bitesPerSitting: bites };
   });
 }

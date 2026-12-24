@@ -4,7 +4,7 @@ Sprout is a study partner that lives inside Claude. You hand Claude your syllabu
 
 It ships as a **hosted MCP connector** for claude.ai (Pro plans and up). Once you connect it, it works in any chat, on the web, the desktop app and your phone, with nothing to install.
 
-> Status: early. This repo is the v2 rewrite. The server, sign-in, database and course tools work; the study loop (`start_session`, `record_results`) waits on the study rules, and the map card comes after that.
+> Status: early. This repo is the v2 rewrite. The server, sign-in, database, course tools and study loop work; the map card is next.
 
 ## How it works, in plain terms
 
@@ -28,10 +28,10 @@ Claude sees six tools. Each one does one job and answers with a small JSON resul
 | Tool | What it does | Status |
 |---|---|---|
 | `save_course` | Stores a course's node bank, or updates it if the course already exists | Working |
-| `save_rule` | Stores a study rule the student stated, for one course or all of them | Working |
+| `save_rule` | Stores a study rule the student stated, for one course or all of them; can set bites per sitting | Working |
 | `forget_course` | Hides a course from the student's list. Nothing is deleted. | Working |
-| `start_session` | The plan for this sitting: what to teach, which recalls are due | Waiting on the study rules |
-| `record_results` | Takes pass, partial or fail per concept and returns the next step | Waiting on the study rules |
+| `start_session` | Opens a sitting and returns its plan: due recalls, what to teach, the student's rules, the format | Working |
+| `record_results` | Takes one block of graded answers and says what's left of the sitting | Working |
 | `show_map` | The course map card | Waiting on the map card |
 
 ### The node bank
@@ -48,8 +48,8 @@ A course is a list of concepts. Claude writes it from the student's files and se
       "concept": "Osmosis",
       "summary": "Diffusion of water across a semipermeable membrane, toward higher solute concentration.",
       "checks": [
-        { "question": "Which way does water move between a 0.1 M and a 0.3 M solution?", "answer_key": "Toward the 0.3 M side" },
-        { "question": "Why does a red blood cell burst in pure water?", "answer_key": "Water enters by osmosis faster than it can leave" }
+        { "question": "Which way does water move between a 0.1 M and a 0.3 M solution?", "answer_key": ["Toward the 0.3 M side"] },
+        { "question": "Why does a red blood cell burst in pure water?", "answer_key": ["Water moves in by osmosis", "The cell has no wall to resist the pressure"] }
       ],
       "weight": 3,
       "depends_on": ["diffusion"]
@@ -70,9 +70,30 @@ Saving a course that already exists updates it, with no question to the student:
 
 Nothing is deleted, so neither `save_course` nor `forget_course` is marked as destructive, and claude.ai has no reason to stop and ask the student for permission. `forget_course` works the same way: the course is hidden with all its progress, and its name is free for a new course.
 
-### Study states
+### The study rules
 
-Each concept is in a state from 0 to 5. The one rule settled so far is enforced in [`src/state/store.ts`](src/state/store.ts), the only code that changes a state: a concept can't move to 5 (passed a cold recall) until 2 hours after it reached 4 (passed once). The rest of the rules (what pass, partial and fail do in each state, recall timing, bite size, what comes next) are marked `TODO(state-rules)` in [`src/state/rules.ts`](src/state/rules.ts).
+All of them live in [`src/state/rules.ts`](src/state/rules.ts) as plain functions, with every tunable number as a named constant at the top. Claude grades; the server decides what a grade means.
+
+**States.** 0 not started, 1 didn't know it, 2 shaky, 3 says they know it (unchecked), 4 passed a check once, 5 passed a cold recall.
+
+**Grading.** Each check's answer key lists the points a full answer makes. Claude reports how many points each answer hit. The server adds up a concept's checks in the block: all points is a pass, at least half is a partial, less is a fail. A skip or "I don't know" scores zero.
+
+| At | Pass | Partial | Fail |
+|---|---|---|---|
+| 0 to 3 | 4 | 2 | 1 |
+| 4, under 2 hours or the same sitting | stays 4 | 2 | 1 |
+| 4, 2+ hours and a later sitting | 5 | 2 | 1 |
+| 5 | stays 5 (climbs the review ladder if a review was due) | 2 | 1 |
+
+- **On a pass to 4** the server stores when, in which sitting, and the hard part to ask about at recall. **On a partial** it stores a short note.
+- **Review ladder.** After a node reaches 5 it comes back 1, 3, 7 and 14 days after each passed review, then stops. A miss drops it like any other miss.
+- **"I already know this"** sets 3. It never sets 4 or 5 and never lowers a node. A 3 counts as a met prerequisite, and the node still gets its check when it comes up.
+- **Picking.** Weight 3 before 2, then lower state, then the node touched longest ago. Weight 1 is skipped (the plan says how many). A concept with unmet prerequisites brings them along, taught right before it.
+- **Recall starts** once 80% of weight 2 and 3 nodes have been taught once. Due recalls go first, weight 3 first, oldest first.
+- **Bites per sitting** default to 8, and recalls count toward them. A student can change it with a rule ("longer sessions", `bites_per_sitting: 12`).
+- **Every answer is logged** in `attempt` with the server's time, so a mastery model like BKT can be fitted later from real data.
+
+The exam date has no effect on timing yet.
 
 ## Database
 
@@ -82,11 +103,13 @@ Postgres on Neon. The schema lives in numbered SQL files in [`migrations/`](migr
 |---|---|
 | `student` | One row per Google account: Google's stable id, email, name |
 | `course` | A student's course: name (unique per student among courses that aren't forgotten), an optional exam date, and when it was forgotten, if it was |
-| `node` | One concept in a course's node bank: id, name, summary, 2 or 3 check questions with answer keys, weight 1 to 3, and when it was archived, if it was |
+| `node` | One concept in a course's node bank: id, name, summary, 2 or 3 check questions, each with the points a full answer makes, weight 1 to 3, and when it was archived, if it was |
 | `node_dependency` | "This concept builds on that one" edges, within one course |
 | `node_state` | Where the student is on each concept, state 0 to 5 |
 | `state_change` | Every state move with its time, so timing rules can be checked from history |
 | `study_rule` | Rules the student gave in their own words, for one course or all of them |
+| `study_session` | One sitting: when it started and which concepts its plan picked |
+| `attempt` | Every graded answer or self-rating, with the server's time and the state before and after |
 
 Course files and slides are never stored, only the node bank Claude compiles from them.
 
