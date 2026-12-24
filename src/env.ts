@@ -1,6 +1,6 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 
-/** Everything the Worker gets from wrangler.jsonc and its secrets. */
+/** Everything the Worker gets from cloudflare.config.ts and its secrets. */
 export interface Env {
   /** Public https origin, e.g. https://sprout.example.com (no trailing slash). */
   PUBLIC_URL: string;

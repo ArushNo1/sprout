@@ -13,7 +13,7 @@ Keep a scratch note open. You'll collect five values along the way: two Neon con
 
 ## 0. Before you start
 
-- Node 22.18 or newer (`node --version`).
+- Node 22.19 or newer (`node --version`).
 - Accounts on [Neon](https://neon.tech), [Cloudflare](https://dash.cloudflare.com) and [Google Cloud](https://console.cloud.google.com).
 
 ```sh
@@ -24,6 +24,8 @@ npm test
 ```
 
 All tests should pass before you deploy anything.
+
+The Cloudflare steps use [`cf`](https://developers.cloudflare.com/cf/), Cloudflare's CLI. `npm ci` installs it, so run it as `npx cf`.
 
 ## 1. Neon: the database
 
@@ -44,16 +46,16 @@ All tests should pass before you deploy anything.
 1. Sign in to Cloudflare from the terminal:
 
    ```sh
-   npx wrangler login
+   npx cf auth login
    ```
 
 2. Create the KV namespace that holds OAuth clients and tokens:
 
    ```sh
-   npx wrangler kv namespace create OAUTH_KV
+   npx cf kv namespaces create --title sprout-oauth
    ```
 
-   It prints an `id`. Paste it into `wrangler.jsonc` in place of `REPLACE_WITH_KV_NAMESPACE_ID`.
+   It prints an `id`. Paste it into `cloudflare.config.ts` as the `id` of `OAUTH_KV`, replacing the one that's there.
 
 3. Deploy once to find out the Worker's URL:
 
@@ -63,7 +65,7 @@ All tests should pass before you deploy anything.
 
    The output ends with a URL like `https://sprout.<your-subdomain>.workers.dev`. If this is your first Worker, Cloudflare may ask you to pick the subdomain first. The Worker can't sign anyone in yet. That's expected.
 
-4. In `wrangler.jsonc`, set `PUBLIC_URL` to that URL, with `https` and no trailing slash, in place of `https://REPLACE_WITH_YOUR_DOMAIN`.
+4. In `cloudflare.config.ts`, set `PUBLIC_URL` to that URL, with `https` and no trailing slash.
 
 ## 3. Google: the sign-in client
 
@@ -84,13 +86,13 @@ Sprout only asks Google for the student's name and email, which are non-sensitiv
 ## 4. Cloudflare: secrets and the real deploy
 
 ```sh
-npx wrangler secret put DATABASE_URL          # paste the pooled Neon string
-npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler secret put GOOGLE_CLIENT_SECRET
+npx cf workers secrets update DATABASE_URL --worker sprout --type secret_text          # the pooled Neon string
+npx cf workers secrets update GOOGLE_CLIENT_ID --worker sprout --type secret_text
+npx cf workers secrets update GOOGLE_CLIENT_SECRET --worker sprout --type secret_text
 npm run deploy
 ```
 
-Secrets go straight to Cloudflare and never into the repo. Commit the `wrangler.jsonc` change (KV id and `PUBLIC_URL`) if you want the repo to match what's deployed. Neither value is a secret.
+Each command asks for the value. Paste it at the prompt rather than passing `--text`, which would leave it in your shell history. Secrets go straight to Cloudflare and never into the repo. Commit the `cloudflare.config.ts` change (KV id and `PUBLIC_URL`) if you want the repo to match what's deployed. Neither value is a secret.
 
 ## 5. Check that it's up
 
@@ -107,7 +109,7 @@ curl -i -X POST https://sprout.<your-subdomain>.workers.dev/mcp
 # HTTP/2 401, because there's no token yet
 ```
 
-If the second one shows the placeholder domain, `PUBLIC_URL` wasn't set before the last deploy.
+If the second one shows a URL that isn't yours, `PUBLIC_URL` wasn't set before the last deploy.
 
 ## 6. Claude: add the connector
 
@@ -148,9 +150,9 @@ Run the migrations first, because new code may expect new columns or tables.
 
 - **Google says `redirect_uri_mismatch`:** the redirect URI in the Google client has to be exactly `PUBLIC_URL` + `/callback`, with `https` and no trailing slash.
 - **Google says the app is in testing or access is blocked:** publish the app (step 3.4) or add the account as a test user.
-- **claude.ai says it couldn't connect:** check the three `curl` commands in step 5. Then run `npx wrangler tail` and press Connect again, to watch the Worker's logs live.
+- **claude.ai says it couldn't connect:** check the three `curl` commands in step 5. Then run `npx cf observability tail --worker sprout` and press Connect again, to watch the Worker's logs live.
 - **A tool answers with a database error:** the migrations probably haven't run against this database. Run step 1.3 again, and check that `DATABASE_URL` in Cloudflare is the pooled string for the same Neon project.
-- **You want to start over:** forgetting a course in Sprout only hides it. To wipe everything, create a new Neon database, run step 1.3 against it, and point the `DATABASE_URL` secret at its pooled string. To sign everyone out, create a new KV namespace and put its id in `wrangler.jsonc`.
+- **You want to start over:** forgetting a course in Sprout only hides it. To wipe everything, create a new Neon database, run step 1.3 against it, and point the `DATABASE_URL` secret at its pooled string. To sign everyone out, create a new KV namespace and put its id in `cloudflare.config.ts`.
 
 ## Local development
 
