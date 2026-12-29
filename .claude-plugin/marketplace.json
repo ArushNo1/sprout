@@ -1,6 +1,6 @@
 {
   "name": "sprout-learn",
-  "description": "Sprout: study a course with Claude, with progress kept between chats.",
+  "description": "Sprout Learn: study a course with Claude, with progress kept between chats.",
   "owner": {
     "name": "Arush Bodla",
     "url": "https://github.com/ArushNo1"
@@ -8,8 +8,16 @@
   "plugins": [
     {
       "name": "sprout-learn",
+      "displayName": "Sprout Learn",
       "source": "./plugins/sprout-learn",
-      "description": "Teaches your course in short bites, checks what stuck, and brings it back before you forget it."
+      "description": "Sprout Learn teaches your course in short bites, checks what stuck, and brings it back before you forget it.",
+      "keywords": [
+        "sprout",
+        "study",
+        "learning",
+        "spaced repetition",
+        "exam prep"
+      ]
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ICON_192_PNG } from '../brand/icon';
 import type { Db } from '../db/client';
 import { registerTools } from './tools';
 
@@ -9,7 +10,15 @@ export interface ToolContext {
   now: () => Date;
 }
 
-export const SERVER_INFO = { name: 'sprout-learn', version: '0.1.0' } as const;
+/** Name, title and icon that clients show for the connector. The icon is inline so it needs no extra request. */
+export const SERVER_INFO = {
+  name: 'sprout-learn',
+  title: 'Sprout Learn',
+  version: '0.1.0',
+  description: 'Study a course with Claude, with your progress kept between chats.',
+  websiteUrl: 'https://learn.sproutlearn.tech',
+  icons: [{ src: `data:image/png;base64,${ICON_192_PNG}`, mimeType: 'image/png', sizes: ['192x192'] }],
+};
 
 /** Sent to clients that read server instructions. The same format also rides in every start_session result. */
 export const SERVER_INSTRUCTIONS = [

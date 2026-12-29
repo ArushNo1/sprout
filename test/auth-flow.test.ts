@@ -159,8 +159,10 @@ describe('connecting Sprout from Claude', () => {
       body: JSON.stringify(initialize),
     });
     expect(res.status).toBe(200);
-    const rpc = (await res.json()) as { result: { serverInfo: { name: string } } };
+    const rpc = (await res.json()) as { result: { serverInfo: { name: string; title?: string; icons?: { src: string }[] } } };
     expect(rpc.result.serverInfo.name).toBe('sprout-learn');
+    expect(rpc.result.serverInfo.title).toBe('Sprout Learn');
+    expect(rpc.result.serverInfo.icons?.[0]?.src).toMatch(/^data:image\/png;base64,/);
   });
 
   it('sends the student back to Claude with access_denied on Deny', async () => {
