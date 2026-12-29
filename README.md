@@ -22,7 +22,7 @@ To use the connector on its own, without the plugin:
 
 1. In claude.ai, go to **Customize > Connectors** and choose **Add custom connector**.
 2. Name it `Sprout Learn` and enter `https://sprout-learn.arushno1.workers.dev/mcp`.
-3. Press **Connect**, then **Allow**, and sign in with Google.
+3. Press **Connect**, then **Continue with Google**, and sign in.
 
 The plugin adds the teaching skill on top of the connector, so Claude follows Sprout's study method more closely.
 
@@ -156,8 +156,8 @@ Claude can only connect to a remote MCP server that speaks OAuth, so Sprout is i
 What happens when a student connects Sprout in claude.ai:
 
 1. Claude finds Sprout's OAuth details at `/.well-known/oauth-authorization-server` and registers itself (dynamic client registration, or a client metadata document).
-2. Claude sends the student to `/authorize`. Sprout shows a short page naming the app and where access will go, with **Allow** and **Deny**. This page is what stops a stranger's app from quietly using someone's Google session to get a Sprout token.
-3. On Allow, Sprout sends the student to Google, asking only for `openid email profile`. Those are non-sensitive scopes, so the Google app needs no verification review.
+2. Claude sends the student to `/authorize`. Sprout shows a short page with **Continue with Google** and **Cancel**. For Claude it's one plain sentence. For any other app it also names the app and the host that access goes to, which is what stops a stranger's app from quietly using someone's Google session to get a Sprout token.
+3. On Continue, Sprout sends the student to Google, asking only for `openid email profile`. Those are non-sensitive scopes, so the Google app needs no verification review.
 4. Google sends the student back to `/callback`. Sprout reads their Google id, email and name, finds or creates their `student` row, and throws the Google token away. It never calls Google again.
 5. Claude gets a Sprout access token (1 hour) and refresh token. Every `/mcp` request carries the token, and the server knows whose data to use from it.
 

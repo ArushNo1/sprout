@@ -63,8 +63,11 @@ async function connect(t: Awaited<ReturnType<typeof setup>>) {
   expect(consent.status).toBe(200);
   jar.take(consent);
   const html = await consent.text();
-  expect(html).toContain('Let Claude use your Sprout account?');
-  expect(html).toContain('claude.ai');
+  expect(html).toContain('Connect Sprout Learn to Claude');
+  expect(html).toContain('Continue with Google');
+  // Claude's own host gets no warning and no raw ids or hosts.
+  expect(html).not.toContain('class="note"');
+  expect(html).not.toContain(client_id);
   const handle = /name="handle" value="([^"]+)"/.exec(html)![1]!;
 
   // 2. Allow: off to Google.
