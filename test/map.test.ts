@@ -15,7 +15,7 @@ describe('readiness', () => {
 });
 
 describe('garden rows', () => {
-  it('puts prerequisites on rows above what they unlock', () => {
+  it('orders rows foundations first (the card draws row 0 at the bottom)', () => {
     const r = rows([
       { id: 'a', dependsOn: [] },
       { id: 'b', dependsOn: ['a'] },
@@ -61,6 +61,22 @@ describe('show_map', () => {
     expect(client.isError).toBe(false);
     expect(client.text).toMatch(/^Bio: \d+% ready \(target 90%\)\. 1 of 3 concepts learned/);
     expect(client.text).toMatch(/1 due for recall or review/);
+  });
+
+  it('shows the map as a preview when a course is saved', async () => {
+    const { db } = await freshDb();
+    const studentId = await makeStudent(db);
+    const { client } = await connectClient(db, studentId, () => new Date('2027-01-10T15:00:00Z'));
+    const { tools } = await client.listTools();
+    expect(tools.find((t) => t.name === 'save_course')!._meta).toMatchObject({ ui: { resourceUri: MAP_URI } });
+    const res = (await client.callTool({ name: 'save_course', arguments: { course: 'Bio', nodes: sampleNodes() } })) as unknown as {
+      content: { text: string }[];
+      structuredContent: MapData;
+    };
+    expect(JSON.parse(res.content[0]!.text)).toMatchObject({ course: 'Bio', created: true });
+    expect(res.structuredContent.preview).toBe(true);
+    expect(res.structuredContent.nodes.map((n) => n.stage)).toEqual(['seed', 'seed', 'seed']);
+    expect(res.structuredContent.rows[0]).toEqual([0]);
   });
 
   it('leaves out concepts that were archived from the bank', async () => {
@@ -137,18 +153,34 @@ describe('map card page', () => {
     const { doc, sent, fromHost } = open();
     // The handshake takes two round trips, which a busy machine may not finish in one tick.
     await vi.waitFor(() => expect(sent.map((m) => m.method)).toEqual(expect.arrayContaining(['ui/initialize', 'ui/notifications/initialized'])));
-    expect(doc.body.textContent).toMatch(/Loading your garden/);
+    expect(doc.body.textContent).toMatch(/Loading your map/);
 
     fromHost({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [], structuredContent: sample } });
     await tick();
     expect(doc.querySelector('h1')!.textContent).toBe('BSCI <b>151</b>');
     expect(doc.querySelector('h1 b')).toBeNull();
     expect(doc.querySelector('img')).toBeNull();
-    expect(doc.querySelectorAll('.cell')).toHaveLength(3);
-    expect(doc.querySelectorAll('.badge')).toHaveLength(1);
+    expect(doc.querySelectorAll('.tile')).toHaveLength(3);
+    expect(doc.querySelectorAll('.tile .dot')).toHaveLength(1);
     expect(doc.querySelectorAll('.edge')).toHaveLength(2);
+    // Foundations last in the page, so they sit at the bottom by the ground.
+    expect([...doc.querySelectorAll('.tile .name')].map((n) => n.textContent)).toEqual(['Tonicity', 'Osmosis <img src=x onerror=alert(1)>', 'Diffusion']);
+    expect(doc.querySelector('.ground')).not.toBeNull();
+    expect([...doc.querySelectorAll('.legend li')].map((li) => li.textContent)).toEqual(['Not started', 'Just started', 'Getting there', 'Learned', 'Remembered', 'Due for review']);
     expect(doc.body.textContent).toMatch(/42%/);
     expect(doc.body.textContent).toMatch(/1 due for review/);
+  });
+
+  it('draws a small first look, with no readiness or legend, after save_course', async () => {
+    const { doc, fromHost } = open();
+    await tick();
+    fromHost({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [], structuredContent: { ...sample, preview: true } } });
+    await tick();
+    expect(doc.querySelector('.card--preview')).not.toBeNull();
+    expect(doc.querySelector('.legend')).toBeNull();
+    expect(doc.querySelector('.track')).toBeNull();
+    expect(doc.body.textContent).toMatch(/3 concepts\. You start at the bottom/);
+    expect(doc.querySelectorAll('.tile')).toHaveLength(3);
   });
 
   it('shows what a plant builds on and unlocks when tapped', async () => {
@@ -156,11 +188,13 @@ describe('map card page', () => {
     await tick();
     fromHost({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { content: [], structuredContent: sample } });
     await tick();
-    doc.querySelectorAll('.cell')[1]!.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+    doc.querySelectorAll('.tile')[1]!.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
     const panel = doc.querySelector('.panel')!;
+    expect([...panel.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Needs first', 'Unlocks']);
     expect(panel.querySelector('h2')!.textContent).toBe('Osmosis <img src=x onerror=alert(1)>');
     const chips = [...panel.querySelectorAll('button.chip')].map((b) => b.textContent);
     expect(chips).toEqual(['Diffusion', 'Tonicity']);
-    expect(doc.querySelectorAll('.cell--dim')).toHaveLength(0);
+    expect(doc.querySelectorAll('.tile--dim')).toHaveLength(0);
+    expect(doc.querySelector('.tile--on .name')!.textContent).toBe('Osmosis <img src=x onerror=alert(1)>');
   });
 });

@@ -1,9 +1,13 @@
 /**
  * The map card: one self-contained HTML page that claude.ai shows in a
- * sandboxed frame when show_map runs (an MCP App). It talks to the chat app
- * over postMessage, gets show_map's result, and draws the course as the old
- * Sprout garden: one plant per concept, seeds growing into flowers, with
- * prerequisites on the rows above what they unlock.
+ * sandboxed frame when show_map or save_course runs (an MCP App). It talks to
+ * the chat app over postMessage, gets the tool's result, and draws the course
+ * as a garden: one plant per concept, seeds growing into flowers.
+ *
+ * Built for a phone first. Foundations sit at the bottom and harder concepts
+ * grow upward, so the garden opens scrolled to the bottom and the student
+ * moves up as they learn. Rows wrap instead of scrolling sideways, and lines
+ * are drawn after layout from where each plant actually landed.
  *
  * No external scripts, fonts or requests, so it needs no CSP exceptions. All
  * text from the course goes in through textContent, never as HTML.
@@ -13,91 +17,94 @@ export const MAP_URI = 'ui://sprout-learn/map.html';
 
 const CSS = String.raw`
 :root {
-  --card: #f4eadf; --paper: #fbf6ef; --green: #0b6122; --primary: #0a4d17; --bar-fill: #4e8a5e;
-  --track: #dccbb2; --vein: #a4d7a2; --ink: #222; --bloom: #e8a33d; --wilt: #b0584c; --focus: #1f6fb2;
+  --card: #f4eadf; --paper: #fbf6ef; --green: #0b6122; --muted: #4e8a5e; --bar: #4e8a5e;
+  --track: #dccbb2; --ink: #1f2a20; --wilt: #b0584c; --bloom: #e8a33d; --focus: #1f6fb2;
   --serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: transparent; }
-body { font-family: var(--serif); color: var(--ink); font-size: 17px; line-height: 1.3; }
-.card { background: linear-gradient(160deg, var(--paper), var(--card)); border-radius: 18px; padding: 16px 18px 14px; }
-h1 { margin: 0; font-weight: 400; color: var(--green); font-size: 28px; line-height: 1.1; }
-.eyebrow { margin: 0 0 2px; color: var(--bar-fill); font-style: italic; font-size: 15px; }
-.ready { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; color: var(--green); }
-.ready b { font-weight: 400; font-size: 34px; line-height: 1; }
-.track { position: relative; height: 10px; border-radius: 6px; background: var(--track); margin: 8px 0 10px; overflow: hidden; }
-.track i { position: absolute; inset: 0 auto 0 0; background: var(--bar-fill); border-radius: 6px; }
-.track .target { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--primary); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { font: inherit; font-size: 15px; border: 1px solid var(--track); background: var(--paper); color: var(--green);
-  border-radius: 999px; padding: 2px 10px; cursor: default; }
-button.chip { cursor: pointer; }
-.chip--due { border-color: var(--wilt); color: var(--wilt); }
-.garden { overflow-x: auto; margin: 12px -18px 0; padding: 0 18px; }
-svg.map { display: block; margin: 0 auto; }
+body { font-family: var(--sans); color: var(--ink); font-size: 15px; line-height: 1.35; }
+.card { background: var(--card); border-radius: 16px; padding: 16px; }
+h1 { margin: 0; font-family: var(--serif); font-weight: 400; color: var(--green); font-size: 26px; line-height: 1.15; }
+.ready { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; color: var(--green); }
+.ready b { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1; }
+.due { color: var(--wilt); font-weight: 600; }
+.track { position: relative; height: 8px; border-radius: 4px; background: var(--track); margin: 8px 0 2px; }
+.track i { position: absolute; inset: 0 auto 0 0; background: var(--bar); border-radius: 4px; }
+.track .goal { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--green); }
+.goal-label { text-align: right; color: var(--muted); font-size: 13px; }
+.sub { margin: 6px 0 0; color: var(--muted); }
+.legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 2px 8px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink); }
+.legend li { display: inline-flex; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.legend svg { width: 24px; height: 29px; flex: none; }
+.legend .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--wilt); margin: 0 4px 0 6px; }
+.garden { position: relative; margin: 12px -16px 0; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); }
+.card--preview .garden { max-height: 260px; }
+.field { position: relative; padding: 16px 8px 0; }
+.lines { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .edge { fill: none; stroke: var(--track); stroke-width: 2; }
-.edge--needs { stroke: var(--bar-fill); stroke-width: 3; }
+.edge--needs { stroke: var(--bar); stroke-width: 3; }
 .edge--unlocks { stroke: var(--bloom); stroke-width: 3; }
-.cell { cursor: pointer; }
-.cell:focus { outline: none; }
-.cell:focus .halo, .cell--on .halo { stroke: var(--focus); stroke-width: 2.5; fill: rgba(255,255,255,0.55); }
-.halo { fill: transparent; stroke: transparent; }
-.cell--dim { opacity: 0.35; }
-.name { font-family: var(--serif); font-size: 16px; fill: var(--green); text-anchor: middle; }
-.badge { fill: var(--wilt); }
-.panel { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--track); }
-.panel h2 { margin: 0 0 4px; font-weight: 400; color: var(--green); font-size: 22px; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 6px; margin-bottom: 22px; }
+.tile { position: relative; width: 88px; padding: 4px 1px 6px; border: 0; border-radius: 12px; background: var(--paper);
+  font: inherit; font-size: 13px; line-height: 1.2; color: var(--green); text-align: center; cursor: pointer; }
+.tile svg { display: block; width: 44px; height: 52px; margin: 0 auto 2px; }
+.tile .name { hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.4em; }
+.tile:focus-visible, .tile--on { outline: 2.5px solid var(--focus); outline-offset: -1px; }
+.tile--dim { opacity: 0.35; }
+.tile .dot { position: absolute; top: 4px; right: 18px; width: 9px; height: 9px; border-radius: 50%; background: var(--wilt); }
+.ground { height: 10px; background: var(--track); }
+.hint { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.panel { margin-top: 12px; }
+.panel:empty { display: none; }
+.panel .state { margin: 0; color: var(--muted); font-size: 13px; }
+.panel .state.due { color: var(--wilt); }
+.panel h2 { margin: 2px 0 4px; font-family: var(--serif); font-weight: 400; color: var(--green); font-size: 22px; line-height: 1.2; }
 .panel p { margin: 0 0 8px; }
-.panel .label { margin: 8px 0 4px; color: var(--bar-fill); font-style: italic; font-size: 15px; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; color: var(--green); font-style: italic; font-size: 14px; }
-.legend span { display: inline-flex; align-items: flex-end; gap: 3px; white-space: nowrap; }
-.hint { margin: 8px 0 0; color: var(--bar-fill); font-size: 14px; }
-.empty { color: var(--bar-fill); font-style: italic; }
+.panel h3 { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 14px; border: 1px solid var(--track); background: var(--paper); color: var(--green); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.empty { color: var(--muted); }
 `;
 
-// Plant drawings, ported from the first Sprout (web/components/Plant.tsx). Static shapes only.
+/**
+ * Plant drawings, simplified from the first Sprout so each stage reads at
+ * 40px on a phone: seed, two leaves, a small plant, a bud, a flower. Drawn in
+ * a 40 x 48 box with the soil at the bottom.
+ */
 const PLANT_JS = String.raw`
-const C = { card: '#F4EADF', green: '#0B6122', bar: '#4E8A5E', track: '#DCCBB2', primary: '#0A4D17', vein: '#A4D7A2' };
-const BX = 40, BY = 86;
-function leaf(x, y, a, L, W, fill, vein) {
-  fill = fill || C.green;
-  return '<g transform="translate(' + x + ' ' + y + ') rotate(' + a + ')"><path d="M0 0 C' + L*0.25 + ' ' + (-W) + ' ' + L*0.75 + ' ' + (-W) + ' ' + L + ' 0 C' + L*0.75 + ' ' + W + ' ' + L*0.25 + ' ' + W + ' 0 0Z" fill="' + fill + '"/>' +
-    (vein === false ? '' : '<path d="M' + L*0.12 + ' 0 L' + L*0.8 + ' 0" stroke="' + C.vein + '" stroke-width="1.3" stroke-linecap="round"/>') + '</g>';
+const PLANT_BOX = '0 0 40 48';
+const P = { green: '#0B6122', light: '#4E8A5E', soil: '#DCCBB2', seed: '#B98B5A', bud: '#F2C27A', petal: '#E8A33D', eye: '#7A4A12' };
+function leafAt(x, y, dir, size, fill) {
+  const cx = x + dir * size * 0.85, cy = y - size * 0.35;
+  return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + size + '" ry="' + (size * 0.48) + '" transform="rotate(' + (dir * -30) + ' ' + cx + ' ' + cy + ')" fill="' + (fill || P.green) + '"/>';
 }
-function stem(top, bend) {
-  const mid = (BY + top) / 2;
-  return '<path d="M' + BX + ' ' + BY + ' Q' + (BX + bend) + ' ' + mid + ' ' + BX + ' ' + top + '" stroke="' + C.green + '" stroke-width="2.6" stroke-linecap="round" fill="none"/>';
-}
-function flower(cx, cy) {
-  let s = '';
-  for (const a of [0, 60, 120, 180, 240, 300]) s += '<ellipse cx="' + cx + '" cy="' + (cy - 8.5) + '" rx="5.2" ry="8.5" transform="rotate(' + a + ' ' + cx + ' ' + cy + ')" fill="' + C.track + '" stroke="' + C.green + '" stroke-width="1.3"/>';
-  return s + '<circle cx="' + cx + '" cy="' + cy + '" r="5.4" fill="' + C.primary + '"/><circle cx="' + (cx - 1.4) + '" cy="' + (cy - 1.4) + '" r="1.8" fill="' + C.vein + '"/>';
-}
-function bud(cx, cy) {
-  return '<path d="M' + cx + ' ' + (cy-11) + ' C' + (cx+7) + ' ' + (cy-5) + ' ' + (cx+6) + ' ' + (cy+3) + ' ' + cx + ' ' + (cy+3) + ' C' + (cx-6) + ' ' + (cy+3) + ' ' + (cx-7) + ' ' + (cy-5) + ' ' + cx + ' ' + (cy-11) + 'Z" fill="' + C.track + '" stroke="' + C.green + '" stroke-width="1.3"/>' +
-    leaf(cx, cy + 3, -125, 8, 3.2, null, false) + leaf(cx, cy + 3, -55, 8, 3.2, null, false);
-}
-function growth(stage, wilted) {
-  const head = (x, y, inner) => wilted ? '<g transform="rotate(38 ' + x + ' ' + y + ')">' + inner + '</g>' : inner;
+function stemTo(top) { return '<path d="M20 44 L20 ' + top + '" stroke="' + P.green + '" stroke-width="2.4" stroke-linecap="round"/>'; }
+function plantSvg(stage) {
+  let s = '<ellipse cx="20" cy="44.5" rx="15" ry="3.5" fill="' + P.soil + '"/>';
   switch (stage) {
-    case 'seed': return '<ellipse cx="' + BX + '" cy="82.5" rx="8.5" ry="6" transform="rotate(-18 ' + BX + ' 82.5)" fill="' + C.card + '" stroke="' + C.green + '" stroke-width="1.6"/><path d="M' + (BX-4) + ' 81 Q' + BX + ' 78 ' + (BX+4) + ' 79.5" stroke="' + C.bar + '" stroke-width="1.1" stroke-linecap="round" fill="none"/>';
-    case 'sprout': return stem(68, 3) + head(BX, 68, leaf(BX, 68, -155, 13, 6, C.bar, false) + leaf(BX, 68, -25, 13, 6, C.bar, false));
-    case 'sapling': return stem(50, -4) + leaf(BX-1, 74, -165, 17, 7) + leaf(BX-1, 64, -15, 17, 7) + head(BX, 50, leaf(BX, 51, -140, 12, 5, C.bar, false) + leaf(BX, 51, -40, 12, 5, C.bar, false));
-    case 'budding': return stem(38, 4) + leaf(BX+1, 76, -168, 19, 8) + leaf(BX+1, 66, -12, 19, 8) + leaf(BX+1, 55, -150, 15, 6.5) + head(BX, 38, bud(BX, 35));
-    default: return stem(36, -4) + leaf(BX-1, 76, -168, 19, 8) + leaf(BX-1, 67, -12, 19, 8) + leaf(BX-1, 56, -155, 15, 6.5) + leaf(BX-1, 48, -28, 13, 5.5) + head(BX, 36, flower(BX, 24));
+    case 'seed': return s + '<ellipse cx="20" cy="41" rx="5" ry="3.6" fill="' + P.seed + '"/>';
+    case 'sprout': return s + stemTo(34) + leafAt(20, 35, -1, 5.5, P.light) + leafAt(20, 35, 1, 5.5, P.light);
+    case 'sapling': return s + stemTo(24) + leafAt(20, 37, -1, 7) + leafAt(20, 31, 1, 7) + leafAt(20, 25, -1, 5, P.light) + leafAt(20, 25, 1, 5, P.light);
+    case 'budding': return s + stemTo(18) + leafAt(20, 37, -1, 7) + leafAt(20, 31, 1, 7) + leafAt(20, 25, -1, 6) +
+      '<path d="M20 7 C25 11 25 17 20 19 C15 17 15 11 20 7Z" fill="' + P.bud + '" stroke="' + P.green + '" stroke-width="1.2"/>';
+    default:
+      s += stemTo(18) + leafAt(20, 37, -1, 7) + leafAt(20, 31, 1, 7) + leafAt(20, 25, -1, 6);
+      for (let i = 0; i < 5; i++) {
+        const t = (i * 72 - 90) * Math.PI / 180;
+        s += '<circle cx="' + (20 + Math.cos(t) * 5.2).toFixed(1) + '" cy="' + (12 + Math.sin(t) * 5.2).toFixed(1) + '" r="4.2" fill="' + P.petal + '"/>';
+      }
+      return s + '<circle cx="20" cy="12" r="3" fill="' + P.eye + '"/>';
   }
-}
-function plantSvg(stage, wilted) {
-  return '<g transform="' + (wilted ? 'rotate(14 ' + BX + ' ' + BY + ')' : '') + '">' + growth(stage, wilted) + '</g>' +
-    '<ellipse cx="' + BX + '" cy="91" rx="27" ry="7.5" fill="' + C.track + '"/><path d="M22 89.5 Q40 86 58 89.5" stroke="' + C.card + '" stroke-opacity="0.55" stroke-width="1.2" fill="none" stroke-linecap="round"/>';
 }
 `;
 
 const APP_JS = String.raw`
 const NS = 'http://www.w3.org/2000/svg';
-const CELL = { w: 132, h: 150 }, GAP = { x: 12, y: 40 }, PLANT = 86;
+const STAGES = [['seed', 'Not started'], ['sprout', 'Just started'], ['sapling', 'Getting there'], ['budding', 'Learned'], ['flowering', 'Remembered']];
 const root = document.getElementById('app');
-let data = null, selected = null, nextId = 1;
+let data = null, selected = null, nextId = 1, parts = null, observer = null;
 const pending = new Map();
 
 function send(msg) { window.parent.postMessage(msg, '*'); }
@@ -134,126 +141,166 @@ function svgEl(tag, attrs) {
   for (const k in attrs) e.setAttribute(k, attrs[k]);
   return e;
 }
-function wrap(name, max) {
-  const words = name.split(/\s+/).filter(Boolean), lines = [];
-  let line = '';
-  for (const w of words) { if (line && (line + ' ' + w).length > max) { lines.push(line); line = w; } else line = line ? line + ' ' + w : w; }
-  if (line) lines.push(line);
-  if (lines.length <= 2) return lines;
-  const tail = lines.slice(1).join(' ');
-  return [lines[0], tail.length > max ? tail.slice(0, max - 1).trimEnd() + '…' : tail];
+function icon(stage) {
+  const s = svgEl('svg', { viewBox: PLANT_BOX, 'aria-hidden': 'true' });
+  s.innerHTML = plantSvg(stage);
+  return s;
 }
 function unlocks(i) { return data.nodes.map((n, j) => n.needs.includes(i) ? j : -1).filter((j) => j >= 0); }
+function word(n) { return n.due ? 'Due for review' : n.status; }
 
 function render() {
   root.textContent = '';
-  if (!data) { root.appendChild(el('p', 'empty', 'Loading your garden…')); return report(); }
-  const card = el('section', 'card');
-  card.appendChild(el('p', 'eyebrow', 'Your garden'));
+  parts = null;
+  if (observer) { observer.disconnect(); observer = null; }
+  if (!data) { root.appendChild(el('p', 'empty', 'Loading your map…')); return report(); }
+  const card = el('section', 'card' + (data.preview ? ' card--preview' : ''));
   card.appendChild(el('h1', '', data.course));
+  if (data.preview) {
+    const n = data.counts.total;
+    card.appendChild(el('p', 'sub', n + (n === 1 ? ' concept' : ' concepts') + '. You start at the bottom and grow up from there.'));
+  } else {
+    card.appendChild(header());
+    card.appendChild(legend());
+  }
+  const g = garden();
+  card.appendChild(g.box);
+  card.appendChild(el('p', 'hint', 'Start at the bottom and work up. Tap a plant to see what it needs.'));
+  const panel = el('div', 'panel');
+  panel.setAttribute('aria-live', 'polite');
+  card.appendChild(panel);
+  root.appendChild(card);
+  parts = { box: g.box, field: g.field, lines: g.lines, tiles: g.tiles, panel };
+  drawLines();
+  // Open on the foundations: once laid out, scroll the garden to its ground.
+  requestAnimationFrame(() => { drawLines(); g.box.scrollTop = g.box.scrollHeight; report(); });
+  if (typeof ResizeObserver === 'function') { observer = new ResizeObserver(() => drawLines()); observer.observe(g.field); }
+  report();
+}
 
+function header() {
+  const box = el('div');
   const ready = el('div', 'ready');
   ready.appendChild(el('b', '', data.readiness + '%'));
-  ready.appendChild(el('span', '', 'ready, aiming for ' + data.target + '%'));
-  card.appendChild(ready);
+  ready.appendChild(el('span', '', 'ready'));
+  if (data.counts.due) ready.appendChild(el('span', 'due', data.counts.due + ' due for review'));
+  box.appendChild(ready);
   const track = el('div', 'track');
   const fill = el('i'); fill.style.width = Math.min(100, data.readiness) + '%'; track.appendChild(fill);
-  const target = el('span', 'target'); target.style.left = data.target + '%'; track.appendChild(target);
+  const goal = el('span', 'goal'); goal.style.left = data.target + '%'; track.appendChild(goal);
   track.setAttribute('role', 'img');
-  track.setAttribute('aria-label', data.readiness + ' percent ready out of a ' + data.target + ' percent target');
-  card.appendChild(track);
+  track.setAttribute('aria-label', data.readiness + ' percent ready, goal ' + data.target + ' percent');
+  box.appendChild(track);
+  box.appendChild(el('div', 'goal-label', 'Goal ' + data.target + '%'));
+  return box;
+}
 
-  const chips = el('div', 'chips');
-  const c = data.counts;
-  if (c.due) chips.appendChild(el('span', 'chip chip--due', c.due + ' due for review'));
-  chips.appendChild(el('span', 'chip', c.learned + ' of ' + c.total + ' learned'));
-  chips.appendChild(el('span', 'chip', c.retained + ' in bloom'));
-  chips.appendChild(el('span', 'chip', (c.total - c.started) + ' not started'));
-  card.appendChild(chips);
-
-  card.appendChild(garden());
-  card.appendChild(selected === null ? legend() : panel(selected));
-  root.appendChild(card);
-  report();
+function legend() {
+  const list = el('ul', 'legend');
+  list.setAttribute('aria-label', 'What each plant means');
+  STAGES.forEach(([stage, text]) => {
+    const li = el('li');
+    li.appendChild(icon(stage));
+    li.appendChild(document.createTextNode(text));
+    list.appendChild(li);
+  });
+  if (data.counts.due) {
+    const li = el('li');
+    li.appendChild(el('span', 'dot'));
+    li.appendChild(document.createTextNode('Due for review'));
+    list.appendChild(li);
+  }
+  return list;
 }
 
 function garden() {
   const box = el('div', 'garden');
-  const pos = [];
-  const widest = Math.max(1, ...data.rows.map((r) => r.length));
-  const width = widest * (CELL.w + GAP.x);
-  data.rows.forEach((row, r) => row.forEach((i, k) => {
-    pos[i] = { x: width / 2 + (k - (row.length - 1) / 2) * (CELL.w + GAP.x), y: r * (CELL.h + GAP.y) + CELL.h / 2 };
-  }));
-  const height = data.rows.length * (CELL.h + GAP.y) - GAP.y;
-  const svg = svgEl('svg', { class: 'map', viewBox: '0 0 ' + width + ' ' + height, width: width, height: height, role: 'group', 'aria-label': 'Concept map. Plants higher up are learned first.' });
-  const near = selected === null ? null : new Set([selected, ...data.nodes[selected].needs, ...unlocks(selected)]);
-
-  data.nodes.forEach((n, i) => n.needs.forEach((d) => {
-    const a = pos[d], b = pos[i];
-    if (!a || !b) return;
-    const y1 = a.y + CELL.h / 2 + 2, y2 = b.y - CELL.h / 2 + 6, my = (y1 + y2) / 2;
-    const cls = selected === i ? 'edge edge--needs' : selected === d ? 'edge edge--unlocks' : 'edge';
-    const tone = selected === i ? ['#4E8A5E', 3] : selected === d ? ['#E8A33D', 3] : ['#DCCBB2', 2];
-    svg.appendChild(svgEl('path', { class: cls, fill: 'none', stroke: tone[0], 'stroke-width': tone[1], d: 'M' + a.x + ' ' + y1 + ' C' + a.x + ' ' + my + ' ' + b.x + ' ' + my + ' ' + b.x + ' ' + y2 }));
-  }));
-
-  data.nodes.forEach((n, i) => {
-    const p = pos[i];
-    if (!p) return;
-    const g = svgEl('g', { class: 'cell' + (selected === i ? ' cell--on' : '') + (near && !near.has(i) ? ' cell--dim' : ''), transform: 'translate(' + p.x + ' ' + p.y + ')', tabindex: '0', role: 'button', 'aria-label': n.concept + ', ' + n.status + (n.due ? ', due for review' : '') });
-    g.appendChild(svgEl('rect', { class: 'halo', fill: 'none', stroke: 'none', x: -CELL.w / 2, y: -CELL.h / 2, width: CELL.w, height: CELL.h, rx: 18 }));
-    const plant = svgEl('svg', { x: -PLANT / 2, y: -CELL.h / 2 + 4, width: PLANT, height: PLANT * 98 / 80, viewBox: '0 2 80 98' });
-    plant.innerHTML = plantSvg(n.stage, n.due);
-    g.appendChild(plant);
-    if (n.due) g.appendChild(svgEl('circle', { class: 'badge', fill: '#B0584C', cx: PLANT / 2 - 6, cy: -CELL.h / 2 + 16, r: 6 }));
-    wrap(n.concept, 15).forEach((line, li) => {
-      const t = svgEl('text', { class: 'name', fill: '#0B6122', 'font-size': 16, 'text-anchor': 'middle', 'font-family': 'Georgia, serif', x: 0, y: -CELL.h / 2 + PLANT * 98 / 80 + 18 + li * 18 });
-      t.textContent = line;
-      g.appendChild(t);
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Course map. The concepts at the bottom come first.');
+  const field = el('div', 'field');
+  const lines = svgEl('svg', { class: 'lines', 'aria-hidden': 'true' });
+  field.appendChild(lines);
+  const tiles = [];
+  // Hardest row first in the page, so the foundations end up at the bottom by the ground.
+  data.rows.slice().reverse().forEach((row) => {
+    const r = el('div', 'row');
+    row.forEach((i) => {
+      const n = data.nodes[i];
+      const t = el('button', 'tile');
+      t.type = 'button';
+      t.setAttribute('aria-label', n.concept + ', ' + word(n));
+      t.setAttribute('aria-pressed', 'false');
+      t.appendChild(icon(n.stage));
+      t.appendChild(el('span', 'name', n.concept));
+      if (n.due) t.appendChild(el('span', 'dot'));
+      t.addEventListener('click', () => select(selected === i ? null : i));
+      t.addEventListener('keydown', (e) => { if (e.key === 'Escape') select(null); });
+      tiles[i] = t;
+      r.appendChild(t);
     });
-    const pick = () => { selected = selected === i ? null : i; render(); };
-    g.addEventListener('click', pick);
-    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } if (e.key === 'Escape') { selected = null; render(); } });
-    svg.appendChild(g);
+    field.appendChild(r);
   });
-  box.appendChild(svg);
-  return box;
+  field.appendChild(el('div', 'ground'));
+  box.appendChild(field);
+  return { box, field, lines, tiles };
 }
 
-function panel(i) {
-  const n = data.nodes[i];
-  const p = el('div', 'panel');
-  p.setAttribute('aria-live', 'polite');
-  p.appendChild(el('p', 'eyebrow', n.due ? 'Due for review' : n.status));
+function drawLines() {
+  if (!parts) return;
+  const { field, lines, tiles } = parts;
+  lines.textContent = '';
+  lines.setAttribute('width', field.scrollWidth);
+  lines.setAttribute('height', field.scrollHeight);
+  const at = (t) => ({ x: t.offsetLeft + t.offsetWidth / 2, top: t.offsetTop, bottom: t.offsetTop + t.offsetHeight });
+  data.nodes.forEach((n, i) => n.needs.forEach((d) => {
+    const up = tiles[i], down = tiles[d];
+    if (!up || !down) return;
+    const a = at(down), b = at(up);
+    const y1 = a.top + 2, y2 = b.bottom - 2, my = (y1 + y2) / 2;
+    const cls = selected === i ? 'edge edge--needs' : selected === d ? 'edge edge--unlocks' : 'edge';
+    lines.appendChild(svgEl('path', { class: cls, d: 'M' + a.x + ' ' + y1 + ' C' + a.x + ' ' + my + ' ' + b.x + ' ' + my + ' ' + b.x + ' ' + y2 }));
+  }));
+}
+
+function select(i) {
+  selected = i;
+  const near = i === null ? null : new Set([i, ...data.nodes[i].needs, ...unlocks(i)]);
+  parts.tiles.forEach((t, j) => {
+    if (!t) return;
+    t.classList.toggle('tile--on', j === i);
+    t.classList.toggle('tile--dim', near !== null && !near.has(j));
+    t.setAttribute('aria-pressed', String(j === i));
+  });
+  drawLines();
+  fillPanel();
+  report();
+}
+
+function fillPanel() {
+  const p = parts.panel;
+  p.textContent = '';
+  if (selected === null) return;
+  const n = data.nodes[selected];
+  p.appendChild(el('p', 'state' + (n.due ? ' due' : ''), word(n)));
   p.appendChild(el('h2', '', n.concept));
   p.appendChild(el('p', '', n.summary));
-  const list = (label, ids, none) => {
-    p.appendChild(el('p', 'label', label));
+  const list = (label, ids) => {
+    if (!ids.length) return;
+    p.appendChild(el('h3', '', label));
     const row = el('div', 'chips');
-    if (!ids.length) row.appendChild(el('span', 'empty', none));
-    ids.forEach((j) => { const b = el('button', 'chip', data.nodes[j].concept); b.addEventListener('click', () => { selected = j; render(); }); row.appendChild(b); });
+    ids.forEach((j) => {
+      const b = el('button', 'chip', data.nodes[j].concept);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        select(j);
+        if (parts.tiles[j].scrollIntoView) parts.tiles[j].scrollIntoView({ block: 'nearest' });
+      });
+      row.appendChild(b);
+    });
     p.appendChild(row);
   };
-  list('Builds on', n.needs, 'Nothing: a good place to start');
-  list('Unlocks', unlocks(i), 'Nothing further');
-  return p;
-}
-
-function legend() {
-  const box = el('div');
-  const l = el('div', 'legend');
-  [['seed', 'not started'], ['sprout', "didn't know it"], ['sapling', 'shaky'], ['budding', 'learned once'], ['flowering', 'retained']].forEach(([stage, text]) => {
-    const s = el('span');
-    const icon = svgEl('svg', { width: 22, height: 27, viewBox: '0 2 80 98', 'aria-hidden': 'true' });
-    icon.innerHTML = plantSvg(stage, false);
-    s.appendChild(icon);
-    s.appendChild(document.createTextNode(text));
-    l.appendChild(s);
-  });
-  box.appendChild(l);
-  box.appendChild(el('p', 'hint', 'Tap a plant to see what it builds on and unlocks. A drooping plant is due for review.'));
-  return box;
+  list('Needs first', n.needs);
+  list('Unlocks', unlocks(selected));
 }
 
 let lastHeight = 0;
@@ -265,7 +312,7 @@ function report() {
 }
 
 render();
-request('ui/initialize', { appInfo: { name: 'sprout-learn-map', version: '0.1.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' })
+request('ui/initialize', { appInfo: { name: 'sprout-learn-map', version: '0.2.0' }, appCapabilities: {}, protocolVersion: '2026-01-26' })
   .then(() => notify('ui/notifications/initialized', {}));
 `;
 

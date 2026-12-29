@@ -43,6 +43,8 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         nodes: z.array(nodeSchema).min(1).describe('The node bank, in teaching order'),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      // The student sees a small first look at the map as soon as the course is saved.
+      _meta: { ui: { resourceUri: MAP_URI }, 'ui/resourceUri': MAP_URI },
     },
     async ({ course, exam_date, nodes }) => {
       const graph = checkGraph(nodes);
@@ -53,7 +55,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         examDate: exam_date ?? null,
         nodes: graph.nodes,
       });
-      return ok({
+      const reply = ok({
         course: result.course,
         created: result.created,
         concepts: result.concepts,
@@ -62,6 +64,10 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         archived: result.archived,
         restored: result.restored,
       });
+      const saved = await findCourse(ctx.db, ctx.studentId, result.course);
+      if (!saved) return reply;
+      const preview = buildMap(saved.name, await loadCourseNodes(ctx.db, ctx.studentId, saved.id), ctx.now(), { preview: true });
+      return { ...reply, structuredContent: preview as unknown as Record<string, unknown> };
     },
   );
 
@@ -209,7 +215,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Show course map',
       description:
-        "Shows the course as a map card: one plant per concept, growing as the student learns it, with prerequisites above what they unlock, overall readiness, and what's due for review. Also returns a one-paragraph text summary.",
+        "Shows the course as a map card: one plant per concept, growing as the student learns it, with the foundations at the bottom and harder concepts above them, overall readiness, and what's due for review. Also returns a one-paragraph text summary.",
       inputSchema: { course: courseArg },
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       _meta: { ui: { resourceUri: MAP_URI }, 'ui/resourceUri': MAP_URI },
